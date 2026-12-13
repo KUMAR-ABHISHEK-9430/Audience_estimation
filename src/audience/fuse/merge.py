@@ -70,6 +70,33 @@ def merge_devices(device_ids: np.ndarray, kept_edges: pd.DataFrame) -> pd.DataFr
     return out.drop(columns="_group")
 
 
+def person_proba(proba: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Combine device-level class probabilities into one distribution per merged person.
+
+    Log-probabilities are summed within each group (treating devices as independent
+    evidence about the same owner) and renormalised.
+
+    Args:
+        proba: ``(n_devices, n_classes)`` probabilities.
+        groups: Group label per device.
+
+    Returns:
+        ``(group_labels, person_proba)`` with one row per distinct group (sorted).
+
+    Example:
+        >>> g, p = person_proba(np.array([[0.9, 0.1], [0.5, 0.5]]), np.array([7, 7]))
+        >>> g.tolist(), p.round(2).tolist()
+        ([7], [[0.9, 0.1]])
+    """
+    logp = np.log(np.clip(proba, 1e-6, 1.0))
+    codes, inv = np.unique(groups, return_inverse=True)
+    total = np.zeros((len(codes), proba.shape[1]))
+    np.add.at(total, inv, logp)
+    total -= total.max(axis=1, keepdims=True)
+    p = np.exp(total)
+    return codes, p / p.sum(axis=1, keepdims=True)
+
+
 def consensus(proba: np.ndarray, groups: np.ndarray) -> np.ndarray:
     """Combine device-level class probabilities into one answer per merged person.
 
@@ -88,8 +115,6 @@ def consensus(proba: np.ndarray, groups: np.ndarray) -> np.ndarray:
         >>> consensus(p, np.array([1, 1, 2])).tolist()
         [0, 0, 1]
     """
-    logp = np.log(np.clip(proba, 1e-6, 1.0))
-    codes, inv = np.unique(groups, return_inverse=True)
-    total = np.zeros((len(codes), proba.shape[1]))
-    np.add.at(total, inv, logp)
-    return total.argmax(axis=1)[inv]
+    _, inv = np.unique(groups, return_inverse=True)
+    _, p = person_proba(proba, groups)
+    return p.argmax(axis=1)[inv]

@@ -9,6 +9,7 @@ Writes::
 
     results/device_demographics   one row per device and method (partitioned by method)
     results/device_persons        device -> merged person
+    results/person_demographics   one row per merged person and method: combined probabilities
     results/fusion_cv_scores      cross-validated accuracy per method and target (+ .csv)
     results/fusion_shap           top features per target by mean |SHAP|
     results/fusion_summary.json
@@ -30,6 +31,7 @@ from audience.common import checks
 from audience.common.config import Settings
 from audience.common.io import join, read_table, write_csv, write_json, write_table
 from audience.common.logging import get_logger
+from audience.common.metrics import publish
 from audience.fuse import merge, model
 from audience.fuse.model import TARGETS, prob_column
 
@@ -184,6 +186,30 @@ def assemble(
     return pd.concat(frames, ignore_index=True)
 
 
+def person_table(demo: pd.DataFrame) -> pd.DataFrame:
+    """One row per method and merged person: combined class probabilities and labels.
+
+    This is what reach estimation uses: a merged person counts towards a demographic cell
+    with probability ``p(age) * p(gender) * p(region)`` (soft assignment), or fully in the
+    cell of its labels (hard assignment).
+    """
+    frames = []
+    for method, g in demo.groupby("method", sort=True):
+        groups = g["merged_person_id"].to_numpy()
+        out = None
+        for target, classes in TARGETS.items():
+            cols = [prob_column(target, c) for c in classes]
+            codes, p = merge.person_proba(g[cols].to_numpy(), groups)
+            if out is None:
+                n_dev = pd.Series(groups).value_counts().reindex(codes).to_numpy()
+                out = pd.DataFrame({"merged_person_id": codes, "n_devices": n_dev})
+            out[target] = np.asarray(classes)[p.argmax(axis=1)]
+            for j, c in enumerate(cols):
+                out[c] = p[:, j]
+        frames.append(out.assign(method=method))
+    return pd.concat(frames, ignore_index=True)
+
+
 def run(settings: Settings) -> pd.DataFrame:
     """Run fusion and the device merge; write the outputs listed in the module docstring."""
     t0 = time.time()
@@ -216,6 +242,7 @@ def run(settings: Settings) -> pd.DataFrame:
 
     write_table(demo, join(res, "device_demographics"), ["method"])
     write_table(persons, join(res, "device_persons"))
+    write_table(person_table(demo), join(res, "person_demographics"), ["method"])
     write_table(scores, join(res, "fusion_cv_scores"))
     write_csv(scores, join(res, "fusion_cv_scores.csv"))
     write_table(shap, join(res, "fusion_shap"))
@@ -231,6 +258,7 @@ def run(settings: Settings) -> pd.DataFrame:
         "seconds": round(time.time() - t0, 1),
     }
     write_json(summary, join(res, "fusion_summary.json"))
+    publish(settings, "fuse", {"LabelledDevices": summary["n_labelled_devices"]})
     log.info("fusion finished: %s", summary)
     return scores
 
