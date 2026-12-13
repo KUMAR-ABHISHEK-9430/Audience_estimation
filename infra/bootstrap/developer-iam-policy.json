@@ -18,7 +18,8 @@
         "iam:DeleteRolePolicy",
         "iam:ListRolePolicies",
         "iam:ListAttachedRolePolicies",
-        "iam:ListInstanceProfilesForRole"
+        "iam:ListInstanceProfilesForRole",
+        "iam:SimulatePrincipalPolicy"
       ],
       "Resource": "arn:aws:iam::*:role/audience-estimation-*"
     },
@@ -29,7 +30,12 @@
       "Resource": "arn:aws:iam::*:role/audience-estimation-*",
       "Condition": {
         "StringEquals": {
-          "iam:PassedToService": ["glue.amazonaws.com", "ecs-tasks.amazonaws.com", "states.amazonaws.com", "scheduler.amazonaws.com"]
+          "iam:PassedToService": [
+            "glue.amazonaws.com",
+            "ecs-tasks.amazonaws.com",
+            "states.amazonaws.com",
+            "scheduler.amazonaws.com"
+          ]
         }
       }
     },

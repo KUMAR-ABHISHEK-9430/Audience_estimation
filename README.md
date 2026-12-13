@@ -9,15 +9,16 @@ streaming? This project answers that from two imperfect sources:
 All data is synthetic but built from real American Time Use Survey (ATUS) microdata, so the
 true answer is known and every method can be scored against it.
 
-> Status: week 2 of 6. The generator, CI, and the S3 + Glue Data Catalog + Athena layer (Terraform) are in place.
+> Status: week 3 of 6. Generator, CI, S3 + Glue Data Catalog + Athena, panel imputation and raking
+> (locally and as AWS Glue jobs) are in place.
 > Imputation, weighting, fusion, estimation, forecasting, evaluation and the AWS stack follow.
 > No results are reported yet; every number that appears here later will come from a run in this repo.
 
 ## Pipeline (planned)
 
 1. **Generate** synthetic tables from ATUS (`src/audience/generate/`) - done
-2. **Impute** missing panel days: mean, KNN, MICE, LightGBM
-3. **Weight** the panel to census totals with raking (written from scratch in NumPy)
+2. **Impute** missing panel days: mean, KNN, MICE, LightGBM (`src/audience/impute/`) - done
+3. **Weight** the panel to census totals with raking, written from scratch in NumPy (`src/audience/weight/`) - done
 4. **Fuse** demographics onto digital devices: nearest-neighbour matching and LightGBM
 5. **Estimate** weighted reach per show, week and cell with bootstrap intervals
 6. **Forecast** next week's reach with time-based backtesting
@@ -72,6 +73,15 @@ python -m audience.generate --scale 0.01 --seed 42
 Output goes to `data/curated/` and `data/truth/`, with a run manifest at
 `data/curated/_manifest.json`.
 
+### Weight and impute the panel
+
+```bash
+python -m audience.weight     # results/panel_weights, results/weighting_summary.json
+python -m audience.impute     # results/panel_viewing_imputed, results/imputation_scores.csv
+```
+
+Both accept `--scale`, `--seed` and `--config`, and read only `curated/` tables.
+
 ## Run on AWS (S3 + Athena)
 
 Everything is defined in `infra/terraform/` (region `ap-south-1`, every resource tagged
@@ -113,6 +123,20 @@ python -m audience.generate --scale 0.01 --seed 42
 ```
 
 Then run the queries in `sql/checks.sql` in the `audience-estimation` Athena workgroup.
+
+The panel steps also run as AWS Glue jobs (`audience-estimation-weight`, `audience-estimation-impute`;
+Glue 5.0, Flex execution, 2 workers, 30-minute timeout). Terraform uploads the package wheel and
+`jobs/glue/run_step.py`, so build the wheel first:
+
+```bash
+python -m build --wheel                      # dist/audience_estimation-0.1.0-py3-none-any.whl
+cd infra/terraform && terraform apply && cd ../..
+aws glue start-job-run --job-name audience-estimation-weight
+aws glue start-job-run --job-name audience-estimation-impute
+```
+
+The jobs' IAM role can read `curated/`, write `results/`, and is explicitly denied `truth/`.
+Creating IAM roles needs the one-time developer policy in `infra/bootstrap/`.
 
 When you are done: `cd infra/terraform && terraform destroy`.
 
