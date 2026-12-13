@@ -81,11 +81,23 @@ table per generated dataset (partition projection, no crawlers), and an Athena w
 1 GiB per-query scan limit. Table schemas live in `infra/terraform/tables.json`, and a test checks
 the generator's Parquet output against them.
 
-Credentials come only from an AWS SSO session:
+Credentials come only from a short-lived `aws login` session (AWS CLI 2.32 or newer), never
+from access keys. Terraform and PyArrow read it through a `credential_process` profile:
+
+```ini
+# ~/.aws/config
+[profile audience]
+login_session = arn:aws:iam::<account-id>:user/<user>
+region = ap-south-1
+
+[profile audience-tools]
+credential_process = aws configure export-credentials --profile audience --format process
+region = ap-south-1
+```
 
 ```bash
-aws sso login --profile <your-profile>
-export AWS_PROFILE=<your-profile>            # PowerShell: $env:AWS_PROFILE = "<your-profile>"
+aws login --profile audience
+export AWS_PROFILE=audience-tools            # PowerShell: $env:AWS_PROFILE = "audience-tools"
 
 cd infra/terraform
 terraform init
@@ -114,7 +126,7 @@ AUDIENCE__SCALE=0.05 AUDIENCE__PATHS__CURATED=s3://my-bucket/curated python -m a
 ```
 
 Paths may be local or `s3://`; the same code runs in both places. AWS credentials are never stored
-in this repo; they come from an `aws sso login` session.
+in this repo; they come from an `aws login` session.
 
 ## Repository layout
 

@@ -65,7 +65,7 @@ class GenerateConfig:
 
 @dataclass(frozen=True)
 class AwsConfig:
-    """AWS settings. Credentials are never stored here; they come from the SSO session."""
+    """AWS settings. Credentials are never stored here; they come from the ``aws login`` session."""
 
     region: str
     bucket: str | None

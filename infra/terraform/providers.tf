@@ -1,6 +1,6 @@
 provider "aws" {
   region = var.region
-  # Credentials come from the AWS SSO session (aws sso login / AWS_PROFILE), never from this repo.
+  # Credentials come from an `aws login` session via AWS_PROFILE, never from this repo.
 
   default_tags {
     tags = {

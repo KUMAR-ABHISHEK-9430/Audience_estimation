@@ -2,7 +2,7 @@
 
 Paths are plain strings. A path that starts with ``s3://`` is handled by PyArrow's
 built-in S3 filesystem, which picks up credentials from the standard AWS chain
-(for example an ``aws sso login`` session). Nothing here stores credentials.
+(for example an ``aws login`` session). Nothing here stores credentials.
 """
 
 from __future__ import annotations
