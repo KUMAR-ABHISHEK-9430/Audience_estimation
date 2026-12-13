@@ -20,7 +20,7 @@ import pandas as pd
 
 from audience.common import checks
 from audience.common.config import Settings
-from audience.common.io import clear, join, read_table, write_table
+from audience.common.io import clear, join, read_table, write_csv, write_table
 from audience.common.logging import get_logger
 from audience.generate.schema import MECHANISMS
 from audience.impute.matrix import build, feature_matrix, hide_extra
@@ -144,20 +144,8 @@ def run(settings: Settings) -> pd.DataFrame:
         ]
     ]
     write_table(table, join(res, "imputation_scores"))
-    _write_csv(table, join(res, "imputation_scores.csv"))
+    write_csv(table, join(res, "imputation_scores.csv"))
     return table
-
-
-def _write_csv(df: pd.DataFrame, path: str) -> None:
-    import pyarrow as pa
-    import pyarrow.csv as pacsv
-
-    from audience.common.io import _filesystem
-
-    fs, inner = _filesystem(path)
-    fs.create_dir(inner.rsplit("/", 1)[0], recursive=True)
-    with fs.open_output_stream(inner) as fh:
-        pacsv.write_csv(pa.Table.from_pandas(df, preserve_index=False), fh)
 
 
 def main(argv: list[str] | None = None) -> pd.DataFrame:

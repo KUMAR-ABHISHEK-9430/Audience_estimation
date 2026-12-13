@@ -109,3 +109,13 @@ def write_json(obj: object, path: str) -> None:
     fs.create_dir(inner.rsplit("/", 1)[0], recursive=True)
     with fs.open_output_stream(inner) as fh:
         fh.write(json.dumps(obj, indent=2, default=str).encode("utf-8"))
+
+
+def write_csv(df: pd.DataFrame, path: str) -> None:
+    """Write a small DataFrame as one CSV file (local path or ``s3://``), for quick reading."""
+    import pyarrow.csv as pacsv
+
+    fs, inner = _filesystem(path)
+    fs.create_dir(inner.rsplit("/", 1)[0], recursive=True)
+    with fs.open_output_stream(inner) as fh:
+        pacsv.write_csv(pa.Table.from_pandas(df, preserve_index=False), fh)
