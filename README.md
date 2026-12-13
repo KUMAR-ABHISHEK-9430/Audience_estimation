@@ -21,9 +21,13 @@ true answer is known and every method can be scored against it.
 3. **Weight** the panel to census totals with raking, written from scratch in NumPy (`src/audience/weight/`) - done
 4. **Fuse** demographics onto digital devices: Spark behaviour features, PCA + nearest-neighbour matching,
    LightGBM with SHAP, and a device merge into persons (`src/audience/fuse/`) - done
-5. **Estimate** weighted reach per show, week and cell with bootstrap intervals
-6. **Forecast** next week's reach with time-based backtesting
-7. **Evaluate** bias, RMSE and interval coverage against the truth
+5. **Estimate** reach per show, week and cell three ways - weighted panel (bootstrap intervals that
+   re-rake every resample), digital feed after fusion (hard or soft assignment) and a hybrid of
+   the two (`src/audience/estimate/`) - done
+6. **Forecast** next week's reach: naive, seasonal-naive and LightGBM with lag features, backtested
+   on an expanding time window (`src/audience/forecast/`) - done
+7. **Evaluate** bias, RMSE and 95% interval coverage against the truth for every combination,
+   written to `reports/ablation.csv` and `reports/figures/` (`src/audience/evaluate/`) - done
 
 ## Generated tables
 
@@ -109,6 +113,23 @@ Only panel devices have known owners, so fusion learns from them:
 next to a majority-class baseline, and scores the merge by pairwise precision, recall and the
 adjusted Rand index.
 
+### Estimate, forecast, evaluate
+
+```bash
+python -m audience.estimate.digital  # Spark: results/digital_reach (needs the fusion outputs)
+python -m audience.estimate          # results/reach_estimates: 28 estimator combinations
+python -m audience.forecast          # results/forecast_backtest, forecast_next_week, forecast_scores.csv
+pip install -e ".[reports]"          # matplotlib, for the figures
+python -m audience.evaluate          # reports/ablation.csv, reports/figures/*.png (reads truth/)
+```
+
+- **Panel:** a person is in a show's weekly reach if a reported day shows viewing; an imputed
+  day counts as a probability (expected minutes / typical minutes when watched), because
+  thresholding expected values would invent viewers.
+- **Digital:** merged persons who watched, spread over cells by their fused labels (hard) or
+  probabilities (soft).
+- **Hybrid:** digital totals per show and week, split with the panel's demographic mix.
+
 ## Run on AWS (S3 + Athena)
 
 Everything is defined in `infra/terraform/` (region `ap-south-1`, every resource tagged
@@ -165,6 +186,25 @@ aws glue start-job-run --job-name audience-estimation-fuse
 ```
 
 Athena queries for the fusion outputs are in `sql/fusion.sql`.
+
+Estimate, forecast and evaluate run as one-off **ECS Fargate** tasks from a Docker image
+(`docker/Dockerfile`) in ECR. The image is built and pushed by the `Build image` GitHub Actions
+workflow through the OIDC role, so no Docker is needed locally. The tasks run in the default VPC
+with a public IP and a security group that allows no inbound traffic (no NAT gateway, no load
+balancer). Two task definitions use different roles: `pipeline` (estimate, forecast) is denied
+`truth/`; `evaluate` is the only role that can read it.
+
+```bash
+aws glue start-job-run --job-name audience-estimation-reach      # Spark: digital reach
+aws ecs run-task --cluster audience-estimation --launch-type FARGATE \
+  --task-definition audience-estimation-pipeline \
+  --network-configuration "$(terraform -chdir=infra/terraform output -raw ecs_network)" \
+  --overrides '{"containerOverrides":[{"name":"step","command":["audience.estimate"]}]}'
+```
+
+Every step publishes data-quality metrics (namespace `AudienceEstimation`: feed rows, panel size,
+weight spread, design effect, labelled devices, estimate null rate) and six CloudWatch alarms
+watch them (`infra/terraform/alarms.tf`); set `alarm_email` to get e-mails.
 
 The jobs' IAM role can read `curated/`, write `results/`, and is explicitly denied `truth/`.
 Creating IAM roles needs the one-time developer policy in `infra/bootstrap/`.
