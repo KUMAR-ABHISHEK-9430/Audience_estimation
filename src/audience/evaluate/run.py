@@ -10,8 +10,8 @@ log = get_logger(__name__)
 
 
 def run(settings: Settings) -> None:
-    """Score fusion (if fused), then the reach estimates and forecasts against the truth."""
-    from audience.evaluate import estimates, fusion
+    """Score fusion (if fused), the reach estimates and forecasts, then the effect of weighting."""
+    from audience.evaluate import estimates, fusion, weighting
 
     try:
         read_table(join(settings.paths.results, "device_persons"))
@@ -20,6 +20,7 @@ def run(settings: Settings) -> None:
     else:
         fusion.run(settings)
     estimates.run(settings)
+    weighting.run(settings)
 
 
 def main(argv: list[str] | None = None) -> None:

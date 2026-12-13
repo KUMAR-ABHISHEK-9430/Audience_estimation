@@ -746,6 +746,76 @@
       "estimator"
     ]
   },
+  "results/weighting_by_group": {
+    "columns": [
+      {
+        "name": "mechanism",
+        "type": "string"
+      },
+      {
+        "name": "imputation",
+        "type": "string"
+      },
+      {
+        "name": "weighting",
+        "type": "string"
+      },
+      {
+        "name": "variable",
+        "type": "string"
+      },
+      {
+        "name": "level",
+        "type": "string"
+      },
+      {
+        "name": "estimate",
+        "type": "double"
+      },
+      {
+        "name": "true_reach",
+        "type": "double"
+      },
+      {
+        "name": "rel_error",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "results/weighting_effect": {
+    "columns": [
+      {
+        "name": "mechanism",
+        "type": "string"
+      },
+      {
+        "name": "imputation",
+        "type": "string"
+      },
+      {
+        "name": "weighting",
+        "type": "string"
+      },
+      {
+        "name": "cell_bias",
+        "type": "double"
+      },
+      {
+        "name": "cell_rel_rmse",
+        "type": "double"
+      },
+      {
+        "name": "total_bias",
+        "type": "double"
+      },
+      {
+        "name": "total_rel_rmse",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
   "truth/devices": {
     "columns": [
       {
