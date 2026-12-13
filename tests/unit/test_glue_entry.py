@@ -34,6 +34,7 @@ def test_sets_s3_paths_and_calls_step(monkeypatch):
     # setenv first so monkeypatch restores the environment after main() overwrites it
     monkeypatch.setenv("AUDIENCE__PATHS__CURATED", "unused")
     monkeypatch.setenv("AUDIENCE__PATHS__RESULTS", "unused")
+    monkeypatch.setenv("AUDIENCE__AWS__PUBLISH_METRICS", "false")
     run_step.main(["x", "--step", "weight", "--bucket", "bkt", "--scale", "0.05", "--seed", "1"])
     assert called == {"curated": "s3://bkt/curated", "results": "s3://bkt/results", "scale": 0.05}
 

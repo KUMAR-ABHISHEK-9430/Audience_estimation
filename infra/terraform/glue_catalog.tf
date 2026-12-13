@@ -26,7 +26,12 @@ locals {
     "projection.method.values" = "mean,knn,mice,lightgbm,nn" # imputation methods + fusion methods
   }
 
-  partition_types = { date = "string", mechanism = "string", method = "string" }
+  estimator_projection = {
+    "projection.estimator.type"   = "enum"
+    "projection.estimator.values" = "panel,digital,hybrid"
+  }
+
+  partition_types = { date = "string", mechanism = "string", method = "string", estimator = "string" }
 }
 
 resource "aws_glue_catalog_database" "db" {
@@ -53,6 +58,7 @@ resource "aws_glue_catalog_table" "t" {
       contains(each.value.partitions, "date") ? local.date_projection : {},
       contains(each.value.partitions, "mechanism") ? local.mechanism_projection : {},
       contains(each.value.partitions, "method") ? local.method_projection : {},
+      contains(each.value.partitions, "estimator") ? local.estimator_projection : {},
       {
         "storage.location.template" = join("/", concat(
           ["s3://${aws_s3_bucket.data.id}/${each.key}"],

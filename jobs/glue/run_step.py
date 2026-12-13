@@ -5,7 +5,7 @@ Glue passes job arguments as ``--name value`` pairs. This script turns them into
 to ``python -m audience.<step>`` on a laptop.
 
 Job arguments:
-    --step     weight | impute | features | fuse
+    --step     weight | impute | features | fuse | reach
     --bucket   data bucket name (paths become s3://<bucket>/curated and s3://<bucket>/results)
     --scale    sample scale, e.g. 0.01
     --seed     random seed
@@ -24,6 +24,7 @@ STEPS = {
     "impute": "audience.impute.run",
     "features": "audience.fuse.features",  # the Spark step: uses Glue's Spark session
     "fuse": "audience.fuse.run",
+    "reach": "audience.estimate.digital",  # Spark
 }
 
 
@@ -52,6 +53,7 @@ def main(argv: list[str]) -> None:
     base = f"s3://{args['bucket']}"
     os.environ["AUDIENCE__PATHS__CURATED"] = f"{base}/curated"
     os.environ["AUDIENCE__PATHS__RESULTS"] = f"{base}/results"
+    os.environ["AUDIENCE__AWS__PUBLISH_METRICS"] = "true"
 
     import importlib
 

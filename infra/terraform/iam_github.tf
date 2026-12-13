@@ -40,6 +40,19 @@ data "aws_iam_policy_document" "github_access" {
     resources = ["${aws_s3_bucket.data.arn}/scripts/*"]
   }
   statement {
+    sid       = "EcrLogin"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "PushImage"
+    actions = [
+      "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload",
+      "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart",
+    ]
+    resources = [aws_ecr_repository.pipeline.arn]
+  }
+  statement {
     sid       = "RunGlueJobs"
     actions   = ["glue:StartJobRun", "glue:GetJobRun", "glue:GetJobRuns"]
     resources = [for j in aws_glue_job.step : j.arn]

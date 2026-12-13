@@ -90,3 +90,45 @@ variable "glue_extra_python_modules" {
   type        = string
   default     = "PyYAML==6.0.2,scikit-learn==1.5.2,lightgbm==4.5.0"
 }
+
+variable "image_tag" {
+  description = "Tag of the pipeline image in ECR that the Fargate tasks run."
+  type        = string
+  default     = "latest"
+}
+
+variable "fargate_cpu" {
+  description = "Fargate task CPU units (1024 = 1 vCPU)."
+  type        = number
+  default     = 1024
+}
+
+variable "fargate_memory" {
+  description = "Fargate task memory in MiB (must be valid for the CPU size)."
+  type        = number
+  default     = 4096
+}
+
+variable "alarm_email" {
+  description = "E-mail for alarm notifications (empty = alarms only show in the console)."
+  type        = string
+  default     = ""
+}
+
+variable "alarm_min_panel_size" {
+  description = "Alarm when the panel has fewer members (about half the 1% panel by default)."
+  type        = number
+  default     = 100
+}
+
+variable "alarm_min_viewing_events" {
+  description = "Alarm when the feed has fewer sessions (the 1% sample has about 3 million)."
+  type        = number
+  default     = 1000000
+}
+
+variable "alarm_min_labelled_devices" {
+  description = "Alarm when fusion has fewer labelled panel devices than this."
+  type        = number
+  default     = 100
+}

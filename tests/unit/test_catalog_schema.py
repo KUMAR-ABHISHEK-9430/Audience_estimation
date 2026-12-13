@@ -14,7 +14,9 @@ import pyarrow.parquet as pq
 import pytest
 
 from audience.common.io import join, read_table, write_table
-from audience.evaluate.fusion import run as run_evaluate_fusion
+from audience.estimate.run import run as run_estimate
+from audience.evaluate.run import run as run_evaluate
+from audience.forecast.run import run as run_forecast
 from audience.fuse.run import run as run_fuse
 from audience.generate.run import run
 from audience.impute.run import run as run_impute
@@ -32,6 +34,10 @@ FAST_FUSE_ENV = {
     "AUDIENCE__FUSE__LGBM_MIN_CHILD_SAMPLES": "[5]",
     "AUDIENCE__FUSE__CV_FOLDS": "3",
     "AUDIENCE__FUSE__SHAP_SAMPLE": "200",
+    "AUDIENCE__ESTIMATE__BOOTSTRAP_REPS": "5",
+    "AUDIENCE__FORECAST__SEASON_WEEKS": "2",
+    "AUDIENCE__FORECAST__FIRST_ORIGIN_WEEK": "6",
+    "AUDIENCE__FORECAST__LIGHTGBM_ESTIMATORS": "5",
 }
 
 
@@ -45,6 +51,22 @@ def write_device_tables(settings) -> None:
     show_ids = sorted(read_table(join(cur, "shows"))["show_id"])
     write_table(device_features(events, registry, show_ids), join(res, "device_features"))
     write_table(device_ip_edges(events), join(res, "device_ip_edges"))
+
+
+def write_digital_reach(settings) -> None:
+    """Stand-in for the Spark digital reach job."""
+    from tests.reference_features import digital_reach
+
+    cur, res, g = settings.paths.curated, settings.paths.results, settings.generate
+    reach = digital_reach(
+        read_table(join(cur, "viewing_events")),
+        read_table(join(res, "device_persons")),
+        read_table(join(res, "person_demographics")),
+        g.start_date,
+        sorted(read_table(join(cur, "shows"))["show_id"]),
+        g.n_weeks,
+    )
+    write_table(reach, join(res, "digital_reach"))
 
 
 def glue_type(t: pa.DataType) -> str:
@@ -72,13 +94,14 @@ def generated(tmp_path_factory, fake_atus_dir):
         "AUDIENCE__PATHS__CURATED": str(base / "curated"),
         "AUDIENCE__PATHS__TRUTH": str(base / "truth"),
         "AUDIENCE__PATHS__RESULTS": str(base / "results"),
+        "AUDIENCE__PATHS__REPORTS": str(base / "reports"),
         "AUDIENCE__IMPUTE__MICE_IMPUTATIONS": "1",
         "AUDIENCE__IMPUTE__MICE_MAX_ITER": "1",
         "AUDIENCE__IMPUTE__LIGHTGBM_ESTIMATORS": "5",
         "AUDIENCE__ATUS__DIR": str(fake_atus_dir),
         "AUDIENCE__GENERATE__POPULATION_FULL_SIZE": "100000",
         "AUDIENCE__GENERATE__N_SHOWS": "4",
-        "AUDIENCE__GENERATE__N_WEEKS": "2",
+        "AUDIENCE__GENERATE__N_WEEKS": "8",
         **FAST_FUSE_ENV,
     }
     settings = load_settings(env=env, scale=0.01, seed=3)
@@ -87,7 +110,10 @@ def generated(tmp_path_factory, fake_atus_dir):
     run_impute(settings)
     write_device_tables(settings)
     run_fuse(settings)
-    run_evaluate_fusion(settings)
+    write_digital_reach(settings)
+    run_estimate(settings)
+    run_forecast(settings)
+    run_evaluate(settings)
     return base
 
 

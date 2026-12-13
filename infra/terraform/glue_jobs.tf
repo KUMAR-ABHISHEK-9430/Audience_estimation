@@ -7,6 +7,7 @@ locals {
     weight   = "Rake panel weights to census totals."
     impute   = "Impute missing panel days (mean, KNN, MICE, LightGBM) and score them."
     features = "Spark: build device behaviour features and device-IP links from viewing_events."
+    reach    = "Spark: weekly reach per show and cell from the digital feed and fused demographics."
     fuse     = "Label devices with demographics (nearest neighbours, LightGBM + SHAP) and merge them into persons."
   }
 }

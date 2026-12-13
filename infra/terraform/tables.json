@@ -291,6 +291,158 @@
     ],
     "partitions": []
   },
+  "results/digital_reach": {
+    "columns": [
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "assignment",
+        "type": "string"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "week",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "reach",
+        "type": "double"
+      },
+      {
+        "name": "variance",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "results/estimate_evaluation": {
+    "columns": [
+      {
+        "name": "combo",
+        "type": "string"
+      },
+      {
+        "name": "estimator",
+        "type": "string"
+      },
+      {
+        "name": "mechanism",
+        "type": "string"
+      },
+      {
+        "name": "imputation",
+        "type": "string"
+      },
+      {
+        "name": "fusion",
+        "type": "string"
+      },
+      {
+        "name": "assignment",
+        "type": "string"
+      },
+      {
+        "name": "cell_bias",
+        "type": "double"
+      },
+      {
+        "name": "cell_rmse",
+        "type": "double"
+      },
+      {
+        "name": "cell_rel_rmse",
+        "type": "double"
+      },
+      {
+        "name": "coverage",
+        "type": "double"
+      },
+      {
+        "name": "rel_width",
+        "type": "double"
+      },
+      {
+        "name": "total_bias",
+        "type": "double"
+      },
+      {
+        "name": "total_rel_rmse",
+        "type": "double"
+      },
+      {
+        "name": "n_cells",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "results/forecast_backtest": {
+    "columns": [
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "origin_week",
+        "type": "bigint"
+      },
+      {
+        "name": "target_week",
+        "type": "bigint"
+      },
+      {
+        "name": "forecast",
+        "type": "double"
+      },
+      {
+        "name": "series_value",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "results/forecast_next_week": {
+    "columns": [
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "week",
+        "type": "bigint"
+      },
+      {
+        "name": "forecast",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
   "results/fusion_cv_scores": {
     "columns": [
       {
@@ -463,6 +615,136 @@
       }
     ],
     "partitions": []
+  },
+  "results/person_demographics": {
+    "columns": [
+      {
+        "name": "merged_person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "n_devices",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "p_age_group_15_24",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_25_34",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_35_44",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_45_54",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_55_64",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_65plus",
+        "type": "double"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "p_gender_male",
+        "type": "double"
+      },
+      {
+        "name": "p_gender_female",
+        "type": "double"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "p_region_northeast",
+        "type": "double"
+      },
+      {
+        "name": "p_region_midwest",
+        "type": "double"
+      },
+      {
+        "name": "p_region_south",
+        "type": "double"
+      },
+      {
+        "name": "p_region_west",
+        "type": "double"
+      }
+    ],
+    "partitions": [
+      "method"
+    ]
+  },
+  "results/reach_estimates": {
+    "columns": [
+      {
+        "name": "mechanism",
+        "type": "string"
+      },
+      {
+        "name": "imputation",
+        "type": "string"
+      },
+      {
+        "name": "fusion",
+        "type": "string"
+      },
+      {
+        "name": "assignment",
+        "type": "string"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "week",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "estimate",
+        "type": "double"
+      },
+      {
+        "name": "lower",
+        "type": "double"
+      },
+      {
+        "name": "upper",
+        "type": "double"
+      }
+    ],
+    "partitions": [
+      "estimator"
+    ]
   },
   "truth/devices": {
     "columns": [
