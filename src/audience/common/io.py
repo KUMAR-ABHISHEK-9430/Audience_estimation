@@ -32,7 +32,9 @@ def join(base: str, *parts: str) -> str:
 def _filesystem(path: str) -> tuple[pafs.FileSystem, str]:
     if path.startswith("s3://"):
         return pafs.FileSystem.from_uri(path)
-    return pafs.LocalFileSystem(), str(Path(path).resolve())
+    # Forward slashes on every OS, so callers can split off the parent folder
+    # with "/" (a Windows path would otherwise keep its backslashes).
+    return pafs.LocalFileSystem(), Path(path).resolve().as_posix()
 
 
 def clear(path: str) -> None:
