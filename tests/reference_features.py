@@ -74,3 +74,38 @@ def device_features(events: pd.DataFrame, registry: pd.DataFrame, show_ids) -> p
 
 def device_ip_edges(events: pd.DataFrame) -> pd.DataFrame:
     return events.groupby(["device_id", "ip_hash"]).size().rename("sessions").reset_index()
+
+
+def digital_reach(events, device_persons, persons, start_date, show_ids, n_weeks):
+    """Plain pandas version of the Spark digital reach job (soft and hard assignment)."""
+    import itertools
+
+    from audience.fuse.model import prob_column
+    from audience.generate.schema import AGE_GROUPS, GENDERS, REGIONS
+
+    e = events.merge(device_persons, on="device_id")
+    week = (pd.to_datetime(e["date"]) - pd.Timestamp(start_date)).dt.days // 7 + 1
+    psw = e.assign(week=week)[["merged_person_id", "show_id", "week"]].drop_duplicates()
+    j = psw.merge(persons, on="merged_person_id")
+    rows = []
+    for a, g, r in itertools.product(AGE_GROUPS, GENDERS, REGIONS):
+        p = (
+            j[prob_column("age_group", a)]
+            * j[prob_column("gender", g)]
+            * j[prob_column("region", r)]
+        )
+        hard = ((j["age_group"] == a) & (j["gender"] == g) & (j["region"] == r)).astype(float)
+        agg = (
+            j.assign(_s=p, _v=p * (1 - p), _h=hard)
+            .groupby(["method", "show_id", "week"])[["_s", "_v", "_h"]]
+            .sum()
+            .reset_index()
+        )
+        base = agg[["method", "show_id", "week"]].assign(age_group=a, gender=g, region=r)
+        rows.append(base.assign(assignment="soft", reach=agg["_s"], variance=agg["_v"]))
+        rows.append(base.assign(assignment="hard", reach=agg["_h"], variance=0.0))
+    from audience.estimate.digital import complete_grid
+
+    out = pd.concat(rows, ignore_index=True)
+    out["week"] = out["week"].astype("int64")
+    return complete_grid(out, list(show_ids), n_weeks)
