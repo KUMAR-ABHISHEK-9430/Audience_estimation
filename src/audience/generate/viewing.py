@@ -170,7 +170,8 @@ def simulate_viewing(
                         "device_id": dev_ids[dev_row],
                         "show_id": shows["show_id"].to_numpy()[ss],
                         "date": np.datetime_as_string(dates, unit="D"),
-                        "start_ts": start_ts.astype("datetime64[us]"),
+                        # millisecond precision: the timestamp unit Athena reads most reliably
+                        "start_ts": start_ts.astype("datetime64[ms]"),
                         "minutes": minutes,
                         "platform": np.where(streaming, "streaming", "linear_tv"),
                         "_person_row": sp,
