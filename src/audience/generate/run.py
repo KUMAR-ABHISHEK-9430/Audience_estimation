@@ -28,6 +28,7 @@ from audience.generate import schema
 from audience.generate.atus import load_atus
 from audience.generate.census import census_totals
 from audience.generate.devices import generate_devices
+from audience.generate.network import Network
 from audience.generate.panel import (
     draw_panel,
     make_missing_days,
@@ -40,7 +41,9 @@ from audience.generate.viewing import simulate_viewing
 
 log = get_logger(__name__)
 
-STREAMS = ["population", "devices", "shows", "panel", "viewing", "missing"]
+# Append new streams at the end: SeedSequence children keep their position, so existing
+# tables stay identical when a stream is added.
+STREAMS = ["population", "devices", "shows", "panel", "viewing", "missing", "network"]
 
 
 def rngs(seed: int) -> dict[str, np.random.Generator]:
@@ -135,6 +138,8 @@ def run(settings: Settings, atus: pd.DataFrame | None = None) -> dict[str, int]:
         g.person_chunk_size,
         r["viewing"],
         write_events,
+        network=Network.build(len(population), r["network"]),
+        net_rng=r["network"],
     )
     counts["viewing_events"] = result.n_events
     checks.check_row_count(pd.DataFrame(index=range(result.n_events)), "viewing_events")

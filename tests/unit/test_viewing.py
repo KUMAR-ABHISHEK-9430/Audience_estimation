@@ -67,3 +67,16 @@ def test_older_people_watch_older_shows(atus):
     persons = events.merge(dev, on="device_id").merge(pop, on="person_id")
     persons = persons.merge(shows[["show_id", "age_center"]], on="show_id")
     assert np.corrcoef(persons["age"], persons["age_center"])[0, 1] > 0.1
+
+
+def test_every_session_has_an_ip(atus):
+    pop, dev, shows, events, res = _simulate(atus, 500)
+    assert (events["ip_hash"] >= 0).all()
+    # a TV is nearly always at home, so it shows few distinct networks
+    tv = events.merge(dev, on="device_id").query("device_type == 'tv'")
+    assert (
+        tv.groupby("device_id")["ip_hash"]
+        .agg(lambda s: s.value_counts(normalize=True).iloc[0])
+        .mean()
+        > 0.8
+    )

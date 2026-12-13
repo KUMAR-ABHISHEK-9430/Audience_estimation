@@ -37,6 +37,7 @@ VIEWING_EVENTS_SCHEMA = {
     "start_ts": "M",
     "minutes": "i",
     "platform": "O",
+    "ip_hash": "i",
 }
 PANEL_MEMBERS_SCHEMA = {"person_id": "i"}
 PANEL_VIEWING_SCHEMA = {"person_id": "i", "show_id": "i", "date": "O", "minutes": "f"}

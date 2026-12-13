@@ -13,7 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from audience.generate.schema import AGE_GROUPS, GENDERS, REGIONS
+from audience.generate.network import Network
+from audience.generate.schema import AGE_GROUPS, DEVICE_TYPES, GENDERS, REGIONS
 
 N_CELLS = len(AGE_GROUPS) * len(GENDERS) * len(REGIONS)
 SEASON_PERIOD_WEEKS = 13
@@ -87,6 +88,8 @@ def simulate_viewing(
     chunk_size: int,
     rng: np.random.Generator,
     write_events: Callable[[pd.DataFrame, int], None],
+    network: Network | None = None,
+    net_rng: np.random.Generator | None = None,
 ) -> ViewingResult:
     """Simulate viewing sessions for ``n_weeks`` and stream them to ``write_events``.
 
@@ -101,12 +104,21 @@ def simulate_viewing(
         rng: Random generator.
         write_events: Called once per block with the block's ``viewing_events`` rows
             and the block number.
+        network: Home and public connections used for each session's ``ip_hash``.
+            Built with a fixed seed when not given (handy in tests).
+        net_rng: Random generator for the IP draws. It is separate from ``rng`` so that
+            adding the IP column did not change any other generated value.
 
     Returns:
         A :class:`ViewingResult` with the true reach table and the panel members' sessions.
     """
     n_shows = len(shows)
     start = np.datetime64(start_date, "D")
+    if network is None:
+        network = Network.build(len(population), np.random.default_rng(0))
+    if net_rng is None:
+        net_rng = np.random.default_rng(1)
+    dev_type_idx = pd.Categorical(devices["device_type"], categories=DEVICE_TYPES).codes
     log_tv = np.log1p(population["tv_minutes_day"].to_numpy())
     tv_mean, tv_std = float(log_tv.mean()), float(log_tv.std() or 1.0)
 
@@ -174,6 +186,7 @@ def simulate_viewing(
                         "start_ts": start_ts.astype("datetime64[ms]"),
                         "minutes": minutes,
                         "platform": np.where(streaming, "streaming", "linear_tv"),
+                        "ip_hash": network.session_ips(sp, dev_type_idx[dev_row], net_rng),
                         "_person_row": sp,
                     }
                 )

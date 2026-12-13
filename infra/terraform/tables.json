@@ -156,6 +156,10 @@
       {
         "name": "platform",
         "type": "string"
+      },
+      {
+        "name": "ip_hash",
+        "type": "bigint"
       }
     ],
     "partitions": [
