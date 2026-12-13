@@ -54,11 +54,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-java@v4  # Spark needs Java; Glue 5.0 runs Java 17
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Install Glue 5.0 versions
         run: |
           python -m pip install --upgrade pip
           pip install numpy==1.26.4 pandas==2.2.2 pyarrow==17.0.0 PyYAML==6.0.2 \
-            scikit-learn==1.5.2 lightgbm==4.5.0 pytest
+            scikit-learn==1.5.2 lightgbm==4.5.0 pyspark==3.5.4 pytest
           pip install --no-deps -e .
       - name: Test
         run: pytest -q tests
