@@ -18,12 +18,14 @@ Checked against the 2003-2024 multi-year files (``atussum_0324.dat``, ``atuscps_
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from audience.common.checks import DataCheckError, check_not_null, check_positive_finite
+from audience.common.io import fetch, join
 from audience.common.logging import get_logger
 from audience.generate.schema import AGE_BINS, AGE_GROUPS, GENDERS, REGIONS
 
@@ -109,12 +111,21 @@ def load_atus(atus_dir: str | Path, summary_file: str, cps_file: str) -> pd.Data
         FileNotFoundError: If a needed file is missing.
         DataCheckError: If required columns are missing or values are invalid.
     """
-    atus_dir = Path(atus_dir)
-    summary_path = atus_dir / summary_file
-    if not summary_path.exists():
+    with tempfile.TemporaryDirectory(prefix="atus-") as tmp:
+        return _load_atus(str(atus_dir), summary_file, cps_file, tmp)
+
+
+def _load_atus(atus_dir: str, summary_file: str, cps_file: str, tmp: str) -> pd.DataFrame:
+    # On S3 (the Fargate generate task) each file is copied to local disk first, and the
+    # 1 GB CPS file only if it is needed.
+    try:
+        summary_path = fetch(join(atus_dir, summary_file), tmp)
+    except FileNotFoundError:
+        summary_path = None
+    if summary_path is None or not summary_path.exists():
         raise FileNotFoundError(
-            f"ATUS summary file not found: {summary_path}. Download it from the BLS ATUS "
-            "multi-year page into data/raw/atus/."
+            f"ATUS summary file not found: {join(atus_dir, summary_file)}. Download it from the "
+            "BLS ATUS multi-year page into data/raw/atus/."
         )
     summ = pd.read_csv(summary_path, low_memory=False)
     weight, weight_used = _coalesce_weight(summ)
@@ -125,9 +136,12 @@ def load_atus(atus_dir: str | Path, summary_file: str, cps_file: str) -> pd.Data
 
     need_cps = "GEREG" not in summ.columns or not any(c in summ.columns for c in METRO_CANDIDATES)
     if need_cps:
-        cps_path = atus_dir / cps_file
-        if not cps_path.exists():
-            raise FileNotFoundError(f"ATUS-CPS file not found: {cps_path}")
+        try:
+            cps_path = fetch(join(atus_dir, cps_file), tmp)
+        except FileNotFoundError:
+            cps_path = None
+        if cps_path is None or not cps_path.exists():
+            raise FileNotFoundError(f"ATUS-CPS file not found: {join(atus_dir, cps_file)}")
         cps = _read_cps_households(cps_path, ["TUCASEID", "GEREG", *METRO_CANDIDATES])
         extra = [c for c in cps.columns if c != "TUCASEID" and c not in summ.columns]
         summ = summ.merge(cps[["TUCASEID", *extra]], on="TUCASEID", how="left")

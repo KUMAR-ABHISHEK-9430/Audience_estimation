@@ -127,3 +127,39 @@ def write_bytes(data: bytes, path: str) -> None:
     fs.create_dir(inner.rsplit("/", 1)[0], recursive=True)
     with fs.open_output_stream(inner) as fh:
         fh.write(data)
+
+
+def exists(path: str) -> bool:
+    """True if a file or table directory exists, local or on S3.
+
+    Example:
+        >>> exists("/no/such/table")
+        False
+    """
+    fs, inner = _filesystem(path)
+    return fs.get_file_info(inner).type != pafs.FileType.NotFound
+
+
+def fetch(path: str, dest_dir: str | Path) -> Path:
+    """Return a local path for ``path``, copying it into ``dest_dir`` first if it is on S3.
+
+    Used for raw input files that pandas reads in chunks (the ATUS files on Fargate).
+    A local path is returned unchanged, so nothing is copied on a laptop.
+
+    Example:
+        >>> fetch("data/raw/atus/atussum_0324.dat", "/tmp").as_posix()
+        'data/raw/atus/atussum_0324.dat'
+    """
+    if not path.startswith("s3://"):
+        return Path(path)
+    fs, inner = _filesystem(path)
+    if fs.get_file_info(inner).type == pafs.FileType.NotFound:
+        raise FileNotFoundError(path)
+    local = Path(dest_dir) / inner.rsplit("/", 1)[-1]
+    pafs.copy_files(
+        inner,
+        local.resolve().as_posix(),
+        source_filesystem=fs,
+        destination_filesystem=pafs.LocalFileSystem(),
+    )
+    return local
