@@ -66,6 +66,32 @@ def age_group(age: np.ndarray | pd.Series) -> pd.Series:
     )
 
 
+def _read_cps_households(path: Path, wanted: list[str], chunksize: int = 200_000) -> pd.DataFrame:
+    """Read a few columns from the large ATUS-CPS file, one row per household.
+
+    The file is over 1 GB with hundreds of columns, so it is read in chunks and
+    each chunk is cut down to the wanted columns and one row per ``TUCASEID``
+    before the next one is read. Peak memory stays near one chunk.
+
+    Args:
+        path: ATUS-CPS ``.dat`` file (comma separated, with a header row).
+        wanted: Columns to keep; any that the file does not have are skipped.
+        chunksize: Rows per chunk.
+
+    Returns:
+        One row per ``TUCASEID`` with the wanted columns that exist.
+    """
+    header = pd.read_csv(path, nrows=0).columns
+    usecols = [c for c in wanted if c in header]
+    parts = []
+    for chunk in pd.read_csv(path, usecols=usecols, chunksize=chunksize):
+        # Region and metro status are household-level, so any row of the household works.
+        parts.append(chunk.groupby("TUCASEID", as_index=False).first())
+    cps = pd.concat(parts, ignore_index=True)
+    # A household can straddle two chunks; keep its first row.
+    return cps.groupby("TUCASEID", as_index=False).first()
+
+
 def load_atus(atus_dir: str | Path, summary_file: str, cps_file: str) -> pd.DataFrame:
     """Read the ATUS Activity Summary and ATUS-CPS files into one clean respondent table.
 
@@ -102,10 +128,7 @@ def load_atus(atus_dir: str | Path, summary_file: str, cps_file: str) -> pd.Data
         cps_path = atus_dir / cps_file
         if not cps_path.exists():
             raise FileNotFoundError(f"ATUS-CPS file not found: {cps_path}")
-        cps_cols = ["TUCASEID", "GEREG", *METRO_CANDIDATES]
-        cps = pd.read_csv(cps_path, usecols=lambda c: c in cps_cols, low_memory=False)
-        # Region and metro status are household-level, so any row of the household works.
-        cps = cps.groupby("TUCASEID", as_index=False).first()
+        cps = _read_cps_households(cps_path, ["TUCASEID", "GEREG", *METRO_CANDIDATES])
         extra = [c for c in cps.columns if c != "TUCASEID" and c not in summ.columns]
         summ = summ.merge(cps[["TUCASEID", *extra]], on="TUCASEID", how="left")
 
