@@ -18,9 +18,19 @@ jobs:
       AWS_REGION: ap-south-1
       REPOSITORY: audience-estimation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      # Prints who GitHub says this run is (the token's claims, not the token itself), so a
+      # trust-policy mismatch in AWS is easy to spot.
+      - name: Show OIDC claims
+        run: |
+          curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | jq -r .value | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null \
+            | jq '{sub, aud, repository, ref, job_workflow_ref}' || true
+          echo "role to assume: ${{ vars.AWS_ROLE_ARN }}"
+
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
