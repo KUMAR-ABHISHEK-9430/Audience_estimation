@@ -116,6 +116,12 @@ def _build(raw: dict[str, Any]) -> Settings:
         generate=GenerateConfig(**gen),
         aws=AwsConfig(**raw["aws"]),
     )
+    for name, value in vars(settings.paths).items():
+        if value.startswith("s3://") and (value == "s3://" or value[5] == "/"):
+            raise ValueError(
+                f"paths.{name} is {value!r}: the S3 bucket name is missing "
+                "(is the shell variable holding the bucket name empty?)"
+            )
     if not 0 < settings.scale <= 1:
         raise ValueError(f"scale must be in (0, 1], got {settings.scale}")
     return settings
