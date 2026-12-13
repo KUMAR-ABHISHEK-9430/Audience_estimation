@@ -28,6 +28,18 @@ generate:
     mar_rate: 0.10             # average drop rate, higher for younger people
     mnar_rate: 0.10            # average drop rate, higher on heavy-viewing days
 
+impute:
+  methods: [mean, knn, mice, lightgbm]
+  holdout_rate: 0.10           # share of reported person-days hidden to score the methods
+  knn_neighbors: 10
+  mice_imputations: 5          # MICE draws averaged into one point estimate
+  mice_max_iter: 3
+  lightgbm_estimators: 200
+
+weight:
+  max_ratio: 5.0               # weight cap, as a multiple of the mean weight
+  min_ratio: 0.2               # weight floor, as a multiple of the mean weight
+
 aws:
   region: ap-south-1
   bucket: null                 # set in week 2, e.g. via AUDIENCE__AWS__BUCKET

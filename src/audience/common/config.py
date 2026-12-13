@@ -64,6 +64,26 @@ class GenerateConfig:
 
 
 @dataclass(frozen=True)
+class ImputeConfig:
+    """Settings for the panel imputation step."""
+
+    methods: tuple[str, ...]
+    holdout_rate: float
+    knn_neighbors: int
+    mice_imputations: int
+    mice_max_iter: int
+    lightgbm_estimators: int
+
+
+@dataclass(frozen=True)
+class WeightConfig:
+    """Settings for raking and trimming."""
+
+    max_ratio: float
+    min_ratio: float
+
+
+@dataclass(frozen=True)
 class AwsConfig:
     """AWS settings. Credentials are never stored here; they come from the ``aws login`` session."""
 
@@ -80,6 +100,8 @@ class Settings:
     paths: Paths
     atus: AtusConfig
     generate: GenerateConfig
+    impute: ImputeConfig
+    weight: WeightConfig
     aws: AwsConfig
 
 
@@ -114,6 +136,8 @@ def _build(raw: dict[str, Any]) -> Settings:
         paths=Paths(**raw["paths"]),
         atus=AtusConfig(**raw["atus"]),
         generate=GenerateConfig(**gen),
+        impute=ImputeConfig(**{**raw["impute"], "methods": tuple(raw["impute"]["methods"])}),
+        weight=WeightConfig(**raw["weight"]),
         aws=AwsConfig(**raw["aws"]),
     )
     for name, value in vars(settings.paths).items():

@@ -76,7 +76,9 @@ def run(settings: Settings) -> dict:
     census = read_table(join(cur, "census_totals"))
     checks.check_row_count(members, "panel_members", minimum=10)
 
-    weights, summary = weight_panel(members, census)
+    weights, summary = weight_panel(
+        members, census, settings.weight.max_ratio, settings.weight.min_ratio
+    )
     checks.check_not_null(weights, weights.columns, "panel_weights")
     checks.check_positive_finite(weights, ["weight"], "panel_weights")
     checks.check_unique(weights, ["person_id"], "panel_weights")
