@@ -3,144 +3,120 @@
 How many people in each age, gender and region group watched each show, across TV and
 streaming? This project answers that from two imperfect sources:
 
-- a **small, biased panel** of people whose demographics and viewing are known, and
-- a **large digital feed** of device viewing sessions that carries no demographics.
+- a **small, biased panel** of people whose demographics and viewing are known, but who are few,
+  skewed older and miss some days;
+- a **large digital feed** of device viewing sessions that covers every device but carries no
+  demographics, and where one person owns several devices.
 
-All data is synthetic but built from real American Time Use Survey (ATUS) microdata, so the
-true answer is known and every method can be scored against it.
+The pipeline repairs and weights the panel and learns demographics for digital devices from
+the panel's own devices. It then merges devices into people and estimates weekly reach three ways,
+with confidence intervals. All data is synthetic but built from real American Time Use Survey
+(ATUS) microdata, so the true reach is known and every method is scored against it. Everything
+runs on AWS, defined in Terraform.
 
-> Status: week 3 of 6. Generator, CI, S3 + Glue Data Catalog + Athena, panel imputation and raking
-> (locally and as AWS Glue jobs) are in place.
-> Imputation, weighting, fusion, estimation, forecasting, evaluation and the AWS stack follow.
-> No results are reported yet; every number that appears here later will come from a run in this repo.
+The full write-up, with assumptions, methods, results and limits, is
+[docs/methodology.md](docs/methodology.md).
 
-## Pipeline (planned)
+## Results (1% sample, AWS run)
 
-1. **Generate** synthetic tables from ATUS (`src/audience/generate/`) - done
-2. **Impute** missing panel days: mean, KNN, MICE, LightGBM (`src/audience/impute/`) - done
-3. **Weight** the panel to census totals with raking, written from scratch in NumPy (`src/audience/weight/`) - done
-4. **Fuse** demographics onto digital devices: Spark behaviour features, PCA + nearest-neighbour matching,
-   LightGBM with SHAP, and a device merge into persons (`src/audience/fuse/`) - done
-5. **Estimate** reach per show, week and cell three ways - weighted panel (bootstrap intervals that
-   re-rake every resample), digital feed after fusion (hard or soft assignment) and a hybrid of
-   the two (`src/audience/estimate/`) - done
-6. **Forecast** next week's reach: naive, seasonal-naive and LightGBM with lag features, backtested
-   on an expanding time window (`src/audience/forecast/`) - done
-7. **Evaluate** bias, RMSE and 95% interval coverage against the truth for every combination,
-   written to `reports/ablation.csv` and `reports/figures/` (`src/audience/evaluate/`) - done
+Reach per show, week and demographic cell (48 cells), scored against the truth
+(`reports/ablation.csv`, 28 combinations; best and ranges shown):
 
-## Generated tables
+| Estimator | Cell relative RMSE | 95% interval coverage | Show-week total relative RMSE |
+|---|---|---|---|
+| **digital / nearest neighbours / soft** | **0.723** | 0.433 | 0.003 |
+| digital / LightGBM / soft | 0.764 | 0.301 | 0.003 |
+| digital / LightGBM / hard | 0.854 | 0.027 | 0.003 |
+| hybrid (12 combinations) | 1.53 to 1.86 | 0.33 to 0.52 | 0.003 |
+| panel (12 combinations) | 1.95 to 2.13 | 0.31 to 0.54 | 0.27 to 0.48 |
 
-| Location | Table | Grain |
-| --- | --- | --- |
-| `curated/` | `viewing_events` | one row per device viewing session (with a hashed IP), partitioned by `date` |
-| `curated/` | `device_registry` | one row per device (`device_id`, `device_type`) |
-| `curated/` | `shows` | one row per show |
-| `curated/` | `panel_members` | one row per panel person, with demographics |
-| `curated/` | `panel_devices` | panel members' devices (meters know their own devices) |
-| `curated/` | `panel_viewing` | person, show, day minutes on reported days, by `mechanism` (MCAR, MAR, MNAR) and `date` |
-| `curated/` | `panel_reporting` | whether each panel person reported each day, by `mechanism` |
-| `curated/` | `census_totals` | population counts per age group, gender and region |
-| `truth/` | `population` | one row per synthetic person |
-| `truth/` | `devices` | device to person link |
-| `truth/` | `show_profiles` | parameters that drove the simulation |
-| `truth/` | `panel_selection` | each panel member's true selection probability |
-| `truth/` | `panel_viewing_complete` | panel viewing before days were dropped |
-| `truth/` | `truth_reach` | true weekly reach per show and demographic cell |
+- The digital feed, after fusion and the device merge, gives the best cell estimates.
+  Soft assignment (spreading each person over likely cells) beats a single hard label.
+- A 207-person panel is too small for 48 cells. Raking corrects its age mix: unweighted, 65+
+  reach is 73% to 115% too high; after raking it is within 2% to 26%. Raking cannot fix the
+  noise of so few people.
+- Intervals are too narrow, with coverage of at most 0.54 against 0.95. This is the main known
+  weakness ([methodology, section 5](docs/methodology.md#5-limits)).
+- Fusion, after merging devices into persons:
+  - LightGBM: age 0.431, gender 0.826, region 0.485.
+  - Majority class: 0.198, 0.512, 0.373.
+  - The merge recovers persons with an adjusted Rand index of 0.951.
+- Forecasting next week's reach: last week's value (MAE 71.8) is as good as LightGBM on lags
+  (73.1).
 
-Only `audience.evaluate` may read `truth/`. A test (`tests/unit/test_truth_isolation.py`) fails
-if any other module does.
+![Error per combination](reports/figures/ablation_rmse.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    ATUS[(ATUS files<br/>S3 raw/)] --> GEN
+    subgraph SFN[Step Functions state machine]
+        GEN[Generate<br/>Fargate] --> W[Weight<br/>Glue] --> I[Impute<br/>Glue]
+        GEN --> F[Features<br/>Glue Spark]
+        I --> FU[Fuse<br/>Glue]
+        F --> FU
+        FU --> R[Reach<br/>Glue Spark] --> E[Estimate<br/>Fargate] --> FC[Forecast<br/>Fargate] --> EV[Evaluate<br/>Fargate]
+    end
+    SCH[EventBridge Scheduler<br/>weekly, disabled] -.-> SFN
+    GEN --> CUR[(S3 curated/)]
+    GEN --> TRU[(S3 truth/)]
+    W & I & FU & R & E & FC --> RES[(S3 results/)]
+    TRU -->|evaluate role only| EV
+    EV --> REP[(S3 reports/)]
+    CUR & RES --> ATH[Athena + Glue Data Catalog] --> CSV[dashboard CSVs] --> TAB[Tableau Public]
+    SFN -.metrics.-> CW[CloudWatch metrics + 6 alarms]
+```
+
+| Service | Use |
+|---|---|
+| S3 | One bucket: `raw/`, `curated/`, `results/`, `truth/`, `reports/`, `scripts/`. Versioned, encrypted, public access blocked, lifecycle rules. |
+| Glue 5.0 (Flex, 2 workers) | Weight, impute, fuse (pandas) and features, reach (PySpark): the steps that touch the 3-million-row feed or the panel. |
+| ECS Fargate + ECR | Generate, estimate, forecast, evaluate from one Docker image. Default VPC, public IP, no inbound traffic, no NAT gateway. |
+| Step Functions | Runs the whole pipeline in order, with `.sync` integrations and a retry for interrupted Flex jobs. |
+| EventBridge Scheduler | A weekly start, **disabled** by default. |
+| Glue Data Catalog + Athena | 31 tables defined in Terraform (no crawlers), partition projection, a workgroup with a 1 GiB scan limit, dashboard views. |
+| CloudWatch | Data-quality metrics from every step (feed rows, panel size, weight spread, design effect, labelled devices, null rate) and six alarms. |
+| IAM | One least-privilege role per service. Only the evaluate role may read `truth/`; the others have an explicit deny. GitHub Actions uses OIDC, with no stored keys. |
 
 ## Run locally
 
-Requires Python 3.11.
+Requires Python 3.11 (and Java 17 for the two Spark steps).
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,spark,reports,aws]"
 
 pytest                              # unit tests, doctests and an end-to-end test
 ruff check . && ruff format --check .
 ```
 
-### Generate the 1% sample
-
-1. Download the ATUS 2003-2024 multi-year **Activity Summary** (`atussum-0324.zip`) and **ATUS-CPS** (`atuscps-0324.zip`) files from the
-   BLS ATUS data page and unzip them into `data/raw/atus/` (this folder is ignored by git).
-2. Check the column names against the data dictionaries in that folder.
-3. Run:
+Download the ATUS 2003-2024 multi-year Activity Summary (`atussum-0324.zip`) and ATUS-CPS
+(`atuscps-0324.zip`) files from the BLS ATUS data page. Unzip them into `data/raw/atus/`, which
+is ignored by git. Then run the steps in order:
 
 ```bash
-python -m audience.generate --scale 0.01 --seed 42
+python -m audience.generate --scale 0.01 --seed 42   # data/curated, data/truth
+python -m audience.weight                            # results/panel_weights
+python -m audience.impute                            # results/panel_viewing_imputed
+python -m audience.fuse.features                     # Spark: results/device_features, device_ip_edges
+python -m audience.fuse                              # results/device_demographics, device_persons, person_demographics
+python -m audience.estimate.digital                  # Spark: results/digital_reach
+python -m audience.estimate                          # results/reach_estimates (28 combinations)
+python -m audience.forecast                          # results/forecast_backtest, forecast_next_week
+python -m audience.evaluate                          # reports/ablation.csv, reports/figures (reads truth/)
 ```
 
-Output goes to `data/curated/` and `data/truth/`, with a run manifest at
-`data/curated/_manifest.json`.
+Every step reads its settings from `src/audience/conf/default.yaml`. Any setting can be overridden with
+`AUDIENCE__<SECTION>__<KEY>` environment variables, for example
+`AUDIENCE__PATHS__CURATED=s3://bucket/curated`. Paths may be local or `s3://`, and the same
+code runs in both places. The Spark steps need Linux or WSL on Windows.
 
-### Weight and impute the panel
+## Run on AWS
 
-```bash
-python -m audience.weight     # results/panel_weights, results/weighting_summary.json
-python -m audience.impute     # results/panel_viewing_imputed, results/imputation_scores.csv
-```
-
-Both accept `--scale`, `--seed` and `--config`, and read only `curated/` tables.
-
-### Fuse demographics onto devices
-
-The feature step is PySpark (the feed is the one large table). It needs Java 17 and
-`pip install -e ".[spark]"`; on Windows, run it inside WSL or skip it locally, because CI and
-Glue run it on Linux.
-
-```bash
-python -m audience.fuse.features   # Spark: results/device_features, results/device_ip_edges
-python -m audience.fuse            # results/device_demographics, device_persons, fusion_cv_scores.csv, fusion_shap
-python -m audience.evaluate.fusion # results/fusion_evaluation.csv, fusion_merge_quality.json (reads truth/)
-```
-
-Only panel devices have known owners, so fusion learns from them:
-
-- **Nearest neighbours:** standardised features, PCA, then a distance-weighted vote of the
-  closest panel devices.
-- **LightGBM:** a small grid search on folds grouped by panel person (one person's devices never
-  sit on both sides of a split), trained with the raking weights, explained with TreeSHAP.
-- **Device merge:** devices that regularly use the same home IP are joined into one person;
-  IPs shared by many devices are treated as public networks and ignored. Each merged person
-  takes the consensus of its devices' predictions.
-
-`audience.evaluate.fusion` scores both methods before and after the merge on non-panel devices,
-next to a majority-class baseline, and scores the merge by pairwise precision, recall and the
-adjusted Rand index.
-
-### Estimate, forecast, evaluate
-
-```bash
-python -m audience.estimate.digital  # Spark: results/digital_reach (needs the fusion outputs)
-python -m audience.estimate          # results/reach_estimates: 28 estimator combinations
-python -m audience.forecast          # results/forecast_backtest, forecast_next_week, forecast_scores.csv
-pip install -e ".[reports]"          # matplotlib, for the figures
-python -m audience.evaluate          # reports/ablation.csv, reports/figures/*.png (reads truth/)
-```
-
-- **Panel:** a person is in a show's weekly reach if a reported day shows viewing; an imputed
-  day counts as a probability (expected minutes / typical minutes when watched), because
-  thresholding expected values would invent viewers.
-- **Digital:** merged persons who watched, spread over cells by their fused labels (hard) or
-  probabilities (soft).
-- **Hybrid:** digital totals per show and week, split with the panel's demographic mix.
-
-## Run on AWS (S3 + Athena)
-
-Everything is defined in `infra/terraform/` (region `ap-south-1`, every resource tagged
-`project=audience-estimation`): one S3 bucket (versioned, public access blocked, encrypted,
-lifecycle rules), Glue Data Catalog databases `audience_curated` and `audience_truth` with one
-table per generated dataset (partition projection, no crawlers), and an Athena workgroup with a
-1 GiB per-query scan limit. Table schemas live in `infra/terraform/tables.json`, and a test checks
-the generator's Parquet output against them.
-
-Credentials come only from a short-lived `aws login` session (AWS CLI 2.32 or newer), never
-from access keys. Terraform and PyArrow read it through a `credential_process` profile:
+Credentials come only from a short-lived `aws login` session, never from access keys.
+Terraform and PyArrow read it through a `credential_process` profile:
 
 ```ini
 # ~/.aws/config
@@ -153,86 +129,89 @@ credential_process = aws configure export-credentials --profile <profile> --form
 region = ap-south-1
 ```
 
+Creating the IAM roles needs the one-time developer policy in `infra/bootstrap/`.
+
 ```bash
 aws login --profile <profile>
-export AWS_PROFILE=<profile>-tools            # PowerShell: $env:AWS_PROFILE = "<profile>-tools"
+export AWS_PROFILE=<profile>-tools
 
-cd infra/terraform
-terraform init
-terraform plan -out tfplan
-terraform apply tfplan
-BUCKET=$(terraform output -raw bucket_name)
-cd ../..
-
-# Write the 1% sample straight to S3 (same code as the local run)
-AUDIENCE__PATHS__CURATED=s3://$BUCKET/curated \
-AUDIENCE__PATHS__TRUTH=s3://$BUCKET/truth \
-python -m audience.generate --scale 0.01 --seed 42
+python -m build --wheel                     # the Glue jobs install this wheel
+cd infra/terraform && terraform init && terraform apply && cd ../..
+BUCKET=$(terraform -chdir=infra/terraform output -raw bucket_name)
+aws s3 cp data/raw/atus/atussum_0324.dat s3://$BUCKET/raw/atus/
+aws s3 cp data/raw/atus/atuscps_0324.dat s3://$BUCKET/raw/atus/
 ```
 
-Then run the queries in `sql/checks.sql` in the `audience-estimation` Athena workgroup.
-
-The panel, feature and fusion steps also run as AWS Glue jobs (`audience-estimation-weight`,
-`-impute`, `-features` (Spark), `-fuse`; Glue 5.0, Flex execution, 2 workers, 30-minute timeout). Terraform uploads the package wheel and
-`jobs/glue/run_step.py`, so build the wheel first:
+Then build the image: run the **Build image** workflow in GitHub Actions. It pushes to ECR
+through the OIDC role and needs the repository variable `AWS_ROLE_ARN` to be set. Then start the pipeline:
 
 ```bash
-python -m build --wheel                      # dist/audience_estimation-0.1.0-py3-none-any.whl
-cd infra/terraform && terraform apply && cd ../..
-aws glue start-job-run --job-name audience-estimation-weight
-aws glue start-job-run --job-name audience-estimation-impute
-aws glue start-job-run --job-name audience-estimation-features
-aws glue start-job-run --job-name audience-estimation-fuse
+aws stepfunctions start-execution \
+  --state-machine-arn "$(terraform -chdir=infra/terraform output -raw state_machine_arn)" \
+  --input '{}'                                # or {"skip_generate": true} to reuse curated/
 ```
 
-Athena queries for the fusion outputs are in `sql/fusion.sql`.
+Glue Flex waits for spare capacity before each job, so a run takes longer than the jobs
+themselves. Athena checks are in `sql/checks.sql` and `sql/fusion.sql`. The weekly schedule stays off unless
+you set `schedule_enabled = true`.
 
-Estimate, forecast and evaluate run as one-off **ECS Fargate** tasks from a Docker image
-(`docker/Dockerfile`) in ECR. The image is built and pushed by the `Build image` GitHub Actions
-workflow through the OIDC role, so no Docker is needed locally. The tasks run in the default VPC
-with a public IP and a security group that allows no inbound traffic (no NAT gateway, no load
-balancer). Two task definitions use different roles: `pipeline` (estimate, forecast) is denied
-`truth/`; `evaluate` is the only role that can read it.
+When you are done: `terraform -chdir=infra/terraform destroy`.
+
+## Dashboard
+
+Tableau Public cannot connect to Athena, so the six views in `sql/dashboard.sql` are created in
+Athena and exported to CSV:
 
 ```bash
-aws glue start-job-run --job-name audience-estimation-reach      # Spark: digital reach
-aws ecs run-task --cluster audience-estimation --launch-type FARGATE \
-  --task-definition audience-estimation-pipeline \
-  --network-configuration "$(terraform -chdir=infra/terraform output -raw ecs_network)" \
-  --overrides '{"containerOverrides":[{"name":"step","command":["audience.estimate"]}]}'
+python -m audience.evaluate.dashboard        # reports/dashboard/*.csv
 ```
 
-Every step publishes data-quality metrics (namespace `AudienceEstimation`: feed rows, panel size,
-weight spread, design effect, labelled devices, estimate null rate) and six CloudWatch alarms
-watch them (`infra/terraform/alarms.tf`); set `alarm_email` to get e-mails.
+| View | Shows |
+|---|---|
+| `dashboard_reach_by_group` | Reach by show, week and demographic group for the best combination of each estimator, with intervals and the truth |
+| `dashboard_estimate_vs_truth` | Show-week totals of every combination against the truth |
+| `dashboard_weighting_effect`, `dashboard_weighting_by_group` | Panel error before and after raking, overall and per group |
+| `dashboard_ablation` | The ablation table |
+| `dashboard_forecast` | Forecast backtest against the truth |
 
-The jobs' IAM role can read `curated/`, write `results/`, and is explicitly denied `truth/`.
-Creating IAM roles needs the one-time developer policy in `infra/bootstrap/`.
+## Cost
 
-When you are done: `cd infra/terraform && terraform destroy`.
+At the 1% scale the project runs on demand and is destroyed after each session. Nothing runs or bills while the stack
+is down. Prices are on-demand in `ap-south-1`, from the AWS price list (December 2026):
 
-## Configuration
+| Item | Price | Per pipeline run (1%) |
+|---|---|---|
+| Glue Flex (G.1X, 2 workers = 2 DPU, 1-minute minimum) | $0.29 per DPU-hour | see note below |
+| Fargate (1 vCPU, 4 GB) | $0.04256 per vCPU-hour + $0.004655 per GB-hour | about $0.06 per task-hour |
+| Step Functions | 4,000 transitions a month free, then $0.0000285 each | 0 (under 30 transitions) |
+| Athena | $5 per TB scanned | under $0.01 |
+| S3 | $0.025 per GB-month | about $0.025 per GB kept, mostly the raw ATUS files |
+| CloudWatch | $0.30 per custom metric-month, $0.10 per alarm-month | $3.00 a month while deployed (8 metrics, 6 alarms), inside the free tier of 10 metrics and 10 alarms |
+| ECR | $0.10 per GB-month | under $0.10 a month |
 
-All settings live in `src/audience/conf/default.yaml` (inside the package, so installed copies on AWS have it too). Override any of them with an environment variable
-named `AUDIENCE__<SECTION>__<KEY>`, for example:
+Per run, the cost of the Glue jobs is DPU-hours × $0.29. The `DPUSeconds` field of
+`aws glue get-job-runs` gives the DPU-hours for each job.
 
-```bash
-AUDIENCE__SCALE=0.05 AUDIENCE__PATHS__CURATED=s3://my-bucket/curated python -m audience.generate
-```
-
-Paths may be local or `s3://`; the same code runs in both places. AWS credentials are never stored
-in this repo; they come from an `aws login` session.
+There is no NAT gateway, no load balancer and nothing always on, so an idle month with the stack
+destroyed costs nothing.
 
 ## Repository layout
 
 ```
-src/audience/        package code (generate, impute, weight, fuse, estimate, forecast, evaluate, common)
-jobs/glue/           Glue job entry points
-tests/               unit tests and an end-to-end test on a tiny dataset
-infra/terraform/     AWS resources
-sql/                 Athena DDL and views
+src/audience/        package: generate, impute, weight, fuse, estimate, forecast, evaluate, common
+jobs/glue/           Glue entry point that runs one package step
+tests/               unit tests, doctests and an end-to-end test on a tiny dataset
+infra/terraform/     every AWS resource (tables.json holds the catalog schemas)
+infra/bootstrap/     one-time IAM policy for the developer's user
+sql/                 Athena checks and dashboard views
 docker/              Dockerfile for the Fargate image
+docs/                methodology write-up
+reports/             ablation table and figures (dashboard CSVs are generated, not committed)
 notebooks/           exploration only
-reports/             ablation table and figures
-config/              settings
 ```
+
+## Truth isolation
+
+Only `audience.evaluate` reads `truth/`. A unit test fails if any other module does. On AWS,
+the Glue role and the estimate/forecast task role carry an explicit deny on `truth/`, so no
+other step could read the truth even through a bug.
