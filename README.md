@@ -19,7 +19,8 @@ true answer is known and every method can be scored against it.
 1. **Generate** synthetic tables from ATUS (`src/audience/generate/`) - done
 2. **Impute** missing panel days: mean, KNN, MICE, LightGBM (`src/audience/impute/`) - done
 3. **Weight** the panel to census totals with raking, written from scratch in NumPy (`src/audience/weight/`) - done
-4. **Fuse** demographics onto digital devices: nearest-neighbour matching and LightGBM
+4. **Fuse** demographics onto digital devices: Spark behaviour features, PCA + nearest-neighbour matching,
+   LightGBM with SHAP, and a device merge into persons (`src/audience/fuse/`) - done
 5. **Estimate** weighted reach per show, week and cell with bootstrap intervals
 6. **Forecast** next week's reach with time-based backtesting
 7. **Evaluate** bias, RMSE and interval coverage against the truth
@@ -28,7 +29,7 @@ true answer is known and every method can be scored against it.
 
 | Location | Table | Grain |
 | --- | --- | --- |
-| `curated/` | `viewing_events` | one row per device viewing session, partitioned by `date` |
+| `curated/` | `viewing_events` | one row per device viewing session (with a hashed IP), partitioned by `date` |
 | `curated/` | `device_registry` | one row per device (`device_id`, `device_type`) |
 | `curated/` | `shows` | one row per show |
 | `curated/` | `panel_members` | one row per panel person, with demographics |
@@ -82,6 +83,32 @@ python -m audience.impute     # results/panel_viewing_imputed, results/imputatio
 
 Both accept `--scale`, `--seed` and `--config`, and read only `curated/` tables.
 
+### Fuse demographics onto devices
+
+The feature step is PySpark (the feed is the one large table). It needs Java 17 and
+`pip install -e ".[spark]"`; on Windows, run it inside WSL or skip it locally, because CI and
+Glue run it on Linux.
+
+```bash
+python -m audience.fuse.features   # Spark: results/device_features, results/device_ip_edges
+python -m audience.fuse            # results/device_demographics, device_persons, fusion_cv_scores.csv, fusion_shap
+python -m audience.evaluate.fusion # results/fusion_evaluation.csv, fusion_merge_quality.json (reads truth/)
+```
+
+Only panel devices have known owners, so fusion learns from them:
+
+- **Nearest neighbours:** standardised features, PCA, then a distance-weighted vote of the
+  closest panel devices.
+- **LightGBM:** a small grid search on folds grouped by panel person (one person's devices never
+  sit on both sides of a split), trained with the raking weights, explained with TreeSHAP.
+- **Device merge:** devices that regularly use the same home IP are joined into one person;
+  IPs shared by many devices are treated as public networks and ignored. Each merged person
+  takes the consensus of its devices' predictions.
+
+`audience.evaluate.fusion` scores both methods before and after the merge on non-panel devices,
+next to a majority-class baseline, and scores the merge by pairwise precision, recall and the
+adjusted Rand index.
+
 ## Run on AWS (S3 + Athena)
 
 Everything is defined in `infra/terraform/` (region `ap-south-1`, every resource tagged
@@ -124,8 +151,8 @@ python -m audience.generate --scale 0.01 --seed 42
 
 Then run the queries in `sql/checks.sql` in the `audience-estimation` Athena workgroup.
 
-The panel steps also run as AWS Glue jobs (`audience-estimation-weight`, `audience-estimation-impute`;
-Glue 5.0, Flex execution, 2 workers, 30-minute timeout). Terraform uploads the package wheel and
+The panel, feature and fusion steps also run as AWS Glue jobs (`audience-estimation-weight`,
+`-impute`, `-features` (Spark), `-fuse`; Glue 5.0, Flex execution, 2 workers, 30-minute timeout). Terraform uploads the package wheel and
 `jobs/glue/run_step.py`, so build the wheel first:
 
 ```bash
@@ -133,7 +160,11 @@ python -m build --wheel                      # dist/audience_estimation-0.1.0-py
 cd infra/terraform && terraform apply && cd ../..
 aws glue start-job-run --job-name audience-estimation-weight
 aws glue start-job-run --job-name audience-estimation-impute
+aws glue start-job-run --job-name audience-estimation-features
+aws glue start-job-run --job-name audience-estimation-fuse
 ```
+
+Athena queries for the fusion outputs are in `sql/fusion.sql`.
 
 The jobs' IAM role can read `curated/`, write `results/`, and is explicitly denied `truth/`.
 Creating IAM roles needs the one-time developer policy in `infra/bootstrap/`.
