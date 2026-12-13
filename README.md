@@ -1,0 +1,99 @@
+# Cross-platform audience estimation
+
+How many people in each age, gender and region group watched each show, across TV and
+streaming? This project answers that from two imperfect sources:
+
+- a **small, biased panel** of people whose demographics and viewing are known, and
+- a **large digital feed** of device viewing sessions that carries no demographics.
+
+All data is synthetic but built from real American Time Use Survey (ATUS) microdata, so the
+true answer is known and every method can be scored against it.
+
+> Status: week 1 of 6. The repository, CI and the synthetic data generator are in place.
+> Imputation, weighting, fusion, estimation, forecasting, evaluation and the AWS stack follow.
+> No results are reported yet; every number that appears here later will come from a run in this repo.
+
+## Pipeline (planned)
+
+1. **Generate** synthetic tables from ATUS (`src/audience/generate/`) - done
+2. **Impute** missing panel days: mean, KNN, MICE, LightGBM
+3. **Weight** the panel to census totals with raking (written from scratch in NumPy)
+4. **Fuse** demographics onto digital devices: nearest-neighbour matching and LightGBM
+5. **Estimate** weighted reach per show, week and cell with bootstrap intervals
+6. **Forecast** next week's reach with time-based backtesting
+7. **Evaluate** bias, RMSE and interval coverage against the truth
+
+## Generated tables
+
+| Location | Table | Grain |
+| --- | --- | --- |
+| `curated/` | `viewing_events` | one row per device viewing session, partitioned by `date` |
+| `curated/` | `device_registry` | one row per device (`device_id`, `device_type`) |
+| `curated/` | `shows` | one row per show |
+| `curated/` | `panel_members` | one row per panel person, with demographics |
+| `curated/` | `panel_devices` | panel members' devices (meters know their own devices) |
+| `curated/` | `panel_viewing` | person, show, day minutes on reported days, by `mechanism` (MCAR, MAR, MNAR) and `date` |
+| `curated/` | `panel_reporting` | whether each panel person reported each day, by `mechanism` |
+| `curated/` | `census_totals` | population counts per age group, gender and region |
+| `truth/` | `population` | one row per synthetic person |
+| `truth/` | `devices` | device to person link |
+| `truth/` | `show_profiles` | parameters that drove the simulation |
+| `truth/` | `panel_selection` | each panel member's true selection probability |
+| `truth/` | `panel_viewing_complete` | panel viewing before days were dropped |
+| `truth/` | `truth_reach` | true weekly reach per show and demographic cell |
+
+Only `audience.evaluate` may read `truth/`. A test (`tests/unit/test_truth_isolation.py`) fails
+if any other module does.
+
+## Run locally
+
+Requires Python 3.11.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+pytest                              # unit tests, doctests and an end-to-end test
+ruff check . && ruff format --check .
+```
+
+### Generate the 1% sample
+
+1. Download the ATUS 2003-2024 multi-year **Activity Summary** (`atussum-0324.zip`) and **ATUS-CPS** (`atuscps-0324.zip`) files from the
+   BLS ATUS data page and unzip them into `data/raw/atus/` (this folder is ignored by git).
+2. Check the column names against the data dictionaries in that folder.
+3. Run:
+
+```bash
+python -m audience.generate --scale 0.01 --seed 42
+```
+
+Output goes to `data/curated/` and `data/truth/`, with a run manifest at
+`data/curated/_manifest.json`.
+
+## Configuration
+
+All settings live in `config/default.yaml`. Override any of them with an environment variable
+named `AUDIENCE__<SECTION>__<KEY>`, for example:
+
+```bash
+AUDIENCE__SCALE=0.05 AUDIENCE__PATHS__CURATED=s3://my-bucket/curated python -m audience.generate
+```
+
+Paths may be local or `s3://`; the same code runs in both places. AWS credentials are never stored
+in this repo; they come from an `aws sso login` session.
+
+## Repository layout
+
+```
+src/audience/        package code (generate, impute, weight, fuse, estimate, forecast, evaluate, common)
+jobs/glue/           Glue job entry points
+tests/               unit tests and an end-to-end test on a tiny dataset
+infra/terraform/     AWS resources
+sql/                 Athena DDL and views
+docker/              Dockerfile for the Fargate image
+notebooks/           exploration only
+reports/             ablation table and figures
+config/              settings
+```

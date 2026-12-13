@@ -1,0 +1,42 @@
+# Local data: raw ATUS files, generated tables and truth never go to git
+data/
+
+# Personal learning notes and phase log (local only)
+aws_learning/
+phase_log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Terraform
+infra/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl.bak
+
+# Secrets and editor files
+.env
+.env.*
+*.pem
+.aws/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
