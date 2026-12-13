@@ -1,0 +1,353 @@
+{
+  "curated/census_totals": {
+    "columns": [
+      {
+        "name": "variable",
+        "type": "string"
+      },
+      {
+        "name": "level",
+        "type": "string"
+      },
+      {
+        "name": "count",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "curated/device_registry": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "device_type",
+        "type": "string"
+      }
+    ],
+    "partitions": []
+  },
+  "curated/panel_devices": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "device_type",
+        "type": "string"
+      }
+    ],
+    "partitions": []
+  },
+  "curated/panel_members": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "age",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "metro",
+        "type": "string"
+      },
+      {
+        "name": "tv_minutes_day",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "curated/panel_reporting": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "date",
+        "type": "string"
+      },
+      {
+        "name": "reported",
+        "type": "boolean"
+      }
+    ],
+    "partitions": [
+      "mechanism"
+    ]
+  },
+  "curated/panel_viewing": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "minutes",
+        "type": "bigint"
+      }
+    ],
+    "partitions": [
+      "mechanism",
+      "date"
+    ]
+  },
+  "curated/shows": {
+    "columns": [
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_name",
+        "type": "string"
+      },
+      {
+        "name": "duration_min",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "curated/viewing_events": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "start_ts",
+        "type": "timestamp"
+      },
+      {
+        "name": "minutes",
+        "type": "bigint"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      }
+    ],
+    "partitions": [
+      "date"
+    ]
+  },
+  "truth/devices": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "device_type",
+        "type": "string"
+      }
+    ],
+    "partitions": []
+  },
+  "truth/panel_selection": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "selection_prob",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "truth/panel_viewing_complete": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "minutes",
+        "type": "bigint"
+      }
+    ],
+    "partitions": [
+      "date"
+    ]
+  },
+  "truth/population": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "age",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "metro",
+        "type": "string"
+      },
+      {
+        "name": "tv_minutes_day",
+        "type": "double"
+      },
+      {
+        "name": "source_tucaseid",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "truth/show_profiles": {
+    "columns": [
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_name",
+        "type": "string"
+      },
+      {
+        "name": "duration_min",
+        "type": "bigint"
+      },
+      {
+        "name": "streaming_share",
+        "type": "double"
+      },
+      {
+        "name": "age_center",
+        "type": "double"
+      },
+      {
+        "name": "coef_base",
+        "type": "double"
+      },
+      {
+        "name": "coef_age_width",
+        "type": "double"
+      },
+      {
+        "name": "coef_age_strength",
+        "type": "double"
+      },
+      {
+        "name": "coef_female",
+        "type": "double"
+      },
+      {
+        "name": "coef_tv",
+        "type": "double"
+      },
+      {
+        "name": "coef_trend",
+        "type": "double"
+      },
+      {
+        "name": "coef_season_amp",
+        "type": "double"
+      },
+      {
+        "name": "coef_season_phase",
+        "type": "double"
+      },
+      {
+        "name": "coef_region_northeast",
+        "type": "double"
+      },
+      {
+        "name": "coef_region_midwest",
+        "type": "double"
+      },
+      {
+        "name": "coef_region_south",
+        "type": "double"
+      },
+      {
+        "name": "coef_region_west",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "truth/truth_reach": {
+    "columns": [
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "week",
+        "type": "bigint"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "reach",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  }
+}

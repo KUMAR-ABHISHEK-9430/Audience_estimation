@@ -1,0 +1,76 @@
+"""Check that the generator's Parquet files match the Glue catalog in infra/terraform/tables.json.
+
+If a column is added, renamed or changes type in the generator without updating the catalog,
+Athena would return nulls or fail; this test catches that before anything reaches AWS.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from audience.generate.run import run
+
+ROOT = Path(__file__).resolve().parents[2]
+CATALOG = json.loads((ROOT / "infra" / "terraform" / "tables.json").read_text())
+
+
+def glue_type(t: pa.DataType) -> str:
+    """Map an Arrow type to the Glue/Athena type used in the catalog."""
+    if pa.types.is_int64(t):
+        return "bigint"
+    if pa.types.is_floating(t):
+        return "double"
+    if pa.types.is_string(t) or pa.types.is_large_string(t):
+        return "string"
+    if pa.types.is_boolean(t):
+        return "boolean"
+    if pa.types.is_timestamp(t):
+        assert t.unit == "ms", "Athena reads millisecond timestamps most reliably"
+        return "timestamp"
+    raise AssertionError(f"no Glue mapping for Arrow type {t}")
+
+
+@pytest.fixture(scope="module")
+def generated(tmp_path_factory, fake_atus_dir):
+    from audience.common.config import load_settings
+
+    base = tmp_path_factory.mktemp("cat")
+    env = {
+        "AUDIENCE__PATHS__CURATED": str(base / "curated"),
+        "AUDIENCE__PATHS__TRUTH": str(base / "truth"),
+        "AUDIENCE__ATUS__DIR": str(fake_atus_dir),
+        "AUDIENCE__GENERATE__POPULATION_FULL_SIZE": "100000",
+        "AUDIENCE__GENERATE__N_SHOWS": "4",
+        "AUDIENCE__GENERATE__N_WEEKS": "2",
+    }
+    run(load_settings(env=env, scale=0.01, seed=3))
+    return base
+
+
+def test_every_generated_table_is_in_the_catalog(generated):
+    on_disk = {
+        f"{db}/{p.name}"
+        for db in ("curated", "truth")
+        for p in (generated / db).iterdir()
+        if p.is_dir()
+    }
+    assert on_disk == set(CATALOG)
+
+
+@pytest.mark.parametrize("key", sorted(CATALOG))
+def test_parquet_schema_matches_catalog(generated, key):
+    spec = CATALOG[key]
+    files = sorted((generated / key).rglob("*.parquet"))
+    assert files, f"no parquet files for {key}"
+    schema = pq.read_schema(files[0])
+    actual = {f.name: glue_type(f.type) for f in schema}
+    expected = {c["name"]: c["type"] for c in spec["columns"]}
+    assert actual == expected
+    for part in spec["partitions"]:
+        assert part not in actual  # partition values live in folder names, not files
+        assert all(f"{part}=" in str(f) for f in files)
