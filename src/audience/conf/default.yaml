@@ -40,6 +40,20 @@ weight:
   max_ratio: 5.0               # weight cap, as a multiple of the mean weight
   min_ratio: 0.2               # weight floor, as a multiple of the mean weight
 
+fuse:
+  pca_variance: 0.90           # keep enough principal components to explain this share of variance
+  pca_max_components: 20
+  nn_neighbors: 15             # panel devices voting for each unlabelled device
+  cv_folds: 5                  # folds grouped by panel person, so one person's devices never straddle folds
+  lgbm_num_leaves: [7, 15]     # tuning grid for the LightGBM classifier
+  lgbm_learning_rate: [0.05, 0.1]
+  lgbm_n_estimators: [100, 300]
+  lgbm_min_child_samples: [5, 20]
+  shap_sample: 2000            # devices used to summarise SHAP values
+  merge_min_sessions: 3        # a device links to an IP only after this many sessions on it
+  merge_min_share: 0.20        # ... and only if that IP carries at least this share of its sessions
+  merge_max_devices_per_ip: 8  # IPs seen with more devices are public networks and are ignored
+
 aws:
   region: ap-south-1
   bucket: null                 # set in week 2, e.g. via AUDIENCE__AWS__BUCKET

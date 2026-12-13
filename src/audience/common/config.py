@@ -86,6 +86,24 @@ class WeightConfig:
 
 
 @dataclass(frozen=True)
+class FuseConfig:
+    """Settings for data fusion (device demographics) and the device merge."""
+
+    pca_variance: float
+    pca_max_components: int
+    nn_neighbors: int
+    cv_folds: int
+    lgbm_num_leaves: tuple[int, ...]
+    lgbm_learning_rate: tuple[float, ...]
+    lgbm_n_estimators: tuple[int, ...]
+    lgbm_min_child_samples: tuple[int, ...]
+    shap_sample: int
+    merge_min_sessions: int
+    merge_min_share: float
+    merge_max_devices_per_ip: int
+
+
+@dataclass(frozen=True)
 class AwsConfig:
     """AWS settings. Credentials are never stored here; they come from the ``aws login`` session."""
 
@@ -104,6 +122,7 @@ class Settings:
     generate: GenerateConfig
     impute: ImputeConfig
     weight: WeightConfig
+    fuse: FuseConfig
     aws: AwsConfig
 
 
@@ -140,6 +159,9 @@ def _build(raw: dict[str, Any]) -> Settings:
         generate=GenerateConfig(**gen),
         impute=ImputeConfig(**{**raw["impute"], "methods": tuple(raw["impute"]["methods"])}),
         weight=WeightConfig(**raw["weight"]),
+        fuse=FuseConfig(
+            **{k: tuple(v) if isinstance(v, list) else v for k, v in raw["fuse"].items()}
+        ),
         aws=AwsConfig(**raw["aws"]),
     )
     for name, value in vars(settings.paths).items():
