@@ -9,7 +9,7 @@ streaming? This project answers that from two imperfect sources:
 All data is synthetic but built from real American Time Use Survey (ATUS) microdata, so the
 true answer is known and every method can be scored against it.
 
-> Status: week 1 of 6. The repository, CI and the synthetic data generator are in place.
+> Status: week 2 of 6. The generator, CI, and the S3 + Glue Data Catalog + Athena layer (Terraform) are in place.
 > Imputation, weighting, fusion, estimation, forecasting, evaluation and the AWS stack follow.
 > No results are reported yet; every number that appears here later will come from a run in this repo.
 
@@ -71,6 +71,38 @@ python -m audience.generate --scale 0.01 --seed 42
 
 Output goes to `data/curated/` and `data/truth/`, with a run manifest at
 `data/curated/_manifest.json`.
+
+## Run on AWS (S3 + Athena)
+
+Everything is defined in `infra/terraform/` (region `ap-south-1`, every resource tagged
+`project=audience-estimation`): one S3 bucket (versioned, public access blocked, encrypted,
+lifecycle rules), Glue Data Catalog databases `audience_curated` and `audience_truth` with one
+table per generated dataset (partition projection, no crawlers), and an Athena workgroup with a
+1 GiB per-query scan limit. Table schemas live in `infra/terraform/tables.json`, and a test checks
+the generator's Parquet output against them.
+
+Credentials come only from an AWS SSO session:
+
+```bash
+aws sso login --profile <your-profile>
+export AWS_PROFILE=<your-profile>            # PowerShell: $env:AWS_PROFILE = "<your-profile>"
+
+cd infra/terraform
+terraform init
+terraform plan -out tfplan
+terraform apply tfplan
+BUCKET=$(terraform output -raw bucket_name)
+cd ../..
+
+# Write the 1% sample straight to S3 (same code as the local run)
+AUDIENCE__PATHS__CURATED=s3://$BUCKET/curated \
+AUDIENCE__PATHS__TRUTH=s3://$BUCKET/truth \
+python -m audience.generate --scale 0.01 --seed 42
+```
+
+Then run the queries in `sql/checks.sql` in the `audience-estimation` Athena workgroup.
+
+When you are done: `cd infra/terraform && terraform destroy`.
 
 ## Configuration
 
