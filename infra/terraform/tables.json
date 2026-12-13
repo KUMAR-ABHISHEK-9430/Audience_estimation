@@ -166,6 +166,214 @@
       "date"
     ]
   },
+  "results/device_demographics": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "device_type",
+        "type": "string"
+      },
+      {
+        "name": "merged_person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "label_source",
+        "type": "string"
+      },
+      {
+        "name": "age_group_device",
+        "type": "string"
+      },
+      {
+        "name": "age_group",
+        "type": "string"
+      },
+      {
+        "name": "p_age_group_15_24",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_25_34",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_35_44",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_45_54",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_55_64",
+        "type": "double"
+      },
+      {
+        "name": "p_age_group_65plus",
+        "type": "double"
+      },
+      {
+        "name": "gender_device",
+        "type": "string"
+      },
+      {
+        "name": "gender",
+        "type": "string"
+      },
+      {
+        "name": "p_gender_male",
+        "type": "double"
+      },
+      {
+        "name": "p_gender_female",
+        "type": "double"
+      },
+      {
+        "name": "region_device",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "p_region_northeast",
+        "type": "double"
+      },
+      {
+        "name": "p_region_midwest",
+        "type": "double"
+      },
+      {
+        "name": "p_region_south",
+        "type": "double"
+      },
+      {
+        "name": "p_region_west",
+        "type": "double"
+      }
+    ],
+    "partitions": [
+      "method"
+    ]
+  },
+  "results/device_ip_edges": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "ip_hash",
+        "type": "bigint"
+      },
+      {
+        "name": "sessions",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "results/device_persons": {
+    "columns": [
+      {
+        "name": "device_id",
+        "type": "bigint"
+      },
+      {
+        "name": "merged_person_id",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "results/fusion_cv_scores": {
+    "columns": [
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "cv_accuracy",
+        "type": "double"
+      },
+      {
+        "name": "majority_accuracy",
+        "type": "double"
+      },
+      {
+        "name": "params",
+        "type": "string"
+      },
+      {
+        "name": "seconds",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "results/fusion_evaluation": {
+    "columns": [
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "stage",
+        "type": "string"
+      },
+      {
+        "name": "accuracy",
+        "type": "double"
+      },
+      {
+        "name": "majority_accuracy",
+        "type": "double"
+      },
+      {
+        "name": "share_error",
+        "type": "double"
+      },
+      {
+        "name": "n_devices",
+        "type": "bigint"
+      }
+    ],
+    "partitions": []
+  },
+  "results/fusion_shap": {
+    "columns": [
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "rank",
+        "type": "bigint"
+      },
+      {
+        "name": "feature",
+        "type": "string"
+      },
+      {
+        "name": "mean_abs_shap",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
   "results/imputation_scores": {
     "columns": [
       {

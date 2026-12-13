@@ -13,12 +13,38 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from audience.common.io import join, read_table, write_table
+from audience.evaluate.fusion import run as run_evaluate_fusion
+from audience.fuse.run import run as run_fuse
 from audience.generate.run import run
 from audience.impute.run import run as run_impute
 from audience.weight.run import run as run_weight
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / "infra" / "terraform" / "tables.json").read_text())
+# device_features has one column per show, so its schema depends on the number of shows;
+# it is an intermediate table read by the fusion step, not by Athena.
+NOT_IN_CATALOG = {"results/device_features"}
+FAST_FUSE_ENV = {
+    "AUDIENCE__FUSE__LGBM_NUM_LEAVES": "[3]",
+    "AUDIENCE__FUSE__LGBM_LEARNING_RATE": "[0.1]",
+    "AUDIENCE__FUSE__LGBM_N_ESTIMATORS": "[5, 10]",
+    "AUDIENCE__FUSE__LGBM_MIN_CHILD_SAMPLES": "[5]",
+    "AUDIENCE__FUSE__CV_FOLDS": "3",
+    "AUDIENCE__FUSE__SHAP_SAMPLE": "200",
+}
+
+
+def write_device_tables(settings) -> None:
+    """Stand-in for the Spark feature job, using the pandas reference implementation."""
+    from tests.reference_features import device_features, device_ip_edges
+
+    cur, res = settings.paths.curated, settings.paths.results
+    events = read_table(join(cur, "viewing_events"))
+    registry = read_table(join(cur, "device_registry"))
+    show_ids = sorted(read_table(join(cur, "shows"))["show_id"])
+    write_table(device_features(events, registry, show_ids), join(res, "device_features"))
+    write_table(device_ip_edges(events), join(res, "device_ip_edges"))
 
 
 def glue_type(t: pa.DataType) -> str:
@@ -53,16 +79,20 @@ def generated(tmp_path_factory, fake_atus_dir):
         "AUDIENCE__GENERATE__POPULATION_FULL_SIZE": "100000",
         "AUDIENCE__GENERATE__N_SHOWS": "4",
         "AUDIENCE__GENERATE__N_WEEKS": "2",
+        **FAST_FUSE_ENV,
     }
     settings = load_settings(env=env, scale=0.01, seed=3)
     run(settings)
     run_weight(settings)
     run_impute(settings)
+    write_device_tables(settings)
+    run_fuse(settings)
+    run_evaluate_fusion(settings)
     return base
 
 
 def test_every_generated_table_is_in_the_catalog(generated):
-    on_disk = {
+    on_disk = NOT_IN_CATALOG ^ {
         f"{db}/{p.name}"
         for db in ("curated", "truth", "results")
         for p in (generated / db).iterdir()

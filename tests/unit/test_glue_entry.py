@@ -36,3 +36,9 @@ def test_sets_s3_paths_and_calls_step(monkeypatch):
     monkeypatch.setenv("AUDIENCE__PATHS__RESULTS", "unused")
     run_step.main(["x", "--step", "weight", "--bucket", "bkt", "--scale", "0.05", "--seed", "1"])
     assert called == {"curated": "s3://bkt/curated", "results": "s3://bkt/results", "scale": 0.05}
+
+
+@pytest.mark.parametrize("step", sorted(run_step.STEPS))
+def test_every_step_module_has_a_run_function(step):
+    module = importlib.import_module(run_step.STEPS[step])
+    assert callable(module.run)

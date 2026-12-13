@@ -23,7 +23,7 @@ locals {
   }
   method_projection = {
     "projection.method.type"   = "enum"
-    "projection.method.values" = "mean,knn,mice,lightgbm"
+    "projection.method.values" = "mean,knn,mice,lightgbm,nn" # imputation methods + fusion methods
   }
 
   partition_types = { date = "string", mechanism = "string", method = "string" }

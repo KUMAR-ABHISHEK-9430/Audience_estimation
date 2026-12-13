@@ -1,11 +1,13 @@
-# Glue jobs for the panel steps. The code is the installed `audience` wheel; the job script
+# Glue jobs for the panel, feature (Spark) and fusion steps. The code is the installed `audience` wheel; the job script
 # only maps job arguments to settings (jobs/glue/run_step.py).
 
 locals {
   wheel_name = basename(var.wheel_path)
   glue_steps = {
-    weight = "Rake panel weights to census totals."
-    impute = "Impute missing panel days (mean, KNN, MICE, LightGBM) and score them."
+    weight   = "Rake panel weights to census totals."
+    impute   = "Impute missing panel days (mean, KNN, MICE, LightGBM) and score them."
+    features = "Spark: build device behaviour features and device-IP links from viewing_events."
+    fuse     = "Label devices with demographics (nearest neighbours, LightGBM + SHAP) and merge them into persons."
   }
 }
 
