@@ -10,6 +10,7 @@ paths:               # local paths or s3:// URIs
   curated: data/curated
   truth: data/truth
   results: data/results
+  reports: reports            # ablation table and figures (s3://<bucket>/reports on AWS)
 
 atus:
   dir: data/raw/atus
@@ -54,6 +55,22 @@ fuse:
   merge_min_share: 0.20        # ... and only if that IP carries at least this share of its sessions
   merge_max_devices_per_ip: 8  # IPs seen with more devices are public networks and are ignored
 
+estimate:
+  bootstrap_reps: 100          # panel bootstrap replicates (each one re-rakes the weights)
+  interval: 0.95               # confidence level of the reported intervals
+
+forecast:                      # the reach series to forecast (one row of reach_estimates' combos)
+  estimator: hybrid
+  mechanism: mcar
+  imputation: lightgbm
+  fusion: none
+  assignment: none
+  season_weeks: 13             # seasonal-naive baseline uses the value 13 weeks earlier
+  first_origin_week: 16        # backtest: forecast week t+1 from data up to week t, t = 16 .. last-1
+  lightgbm_estimators: 300
+
 aws:
   region: ap-south-1
   bucket: null                 # set in week 2, e.g. via AUDIENCE__AWS__BUCKET
+  publish_metrics: false       # true on Glue and Fargate: send data-quality metrics to CloudWatch
+  metrics_namespace: AudienceEstimation

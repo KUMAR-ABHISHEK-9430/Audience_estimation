@@ -14,6 +14,7 @@ from audience.common import checks
 from audience.common.config import Settings
 from audience.common.io import join, read_table, write_json, write_table
 from audience.common.logging import get_logger
+from audience.common.metrics import publish
 from audience.weight.raking import (
     effective_sample_size,
     kish_design_effect,
@@ -91,6 +92,15 @@ def run(settings: Settings) -> dict:
         summary["design_effect"],
         summary["effective_sample_size"],
         summary["converged"],
+    )
+    publish(
+        settings,
+        "weight",
+        {
+            "PanelSize": summary["n_panel"],
+            "WeightMaxOverMean": summary["weight_max_over_mean"],
+            "DesignEffect": summary["design_effect"],
+        },
     )
     return summary
 

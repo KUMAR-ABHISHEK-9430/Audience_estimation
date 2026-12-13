@@ -24,6 +24,7 @@ from audience.common import checks
 from audience.common.config import Settings
 from audience.common.io import join, write_json, write_table
 from audience.common.logging import get_logger
+from audience.common.metrics import publish
 from audience.generate import schema
 from audience.generate.atus import load_atus
 from audience.generate.census import census_totals
@@ -171,5 +172,6 @@ def run(settings: Settings, atus: pd.DataFrame | None = None) -> dict[str, int]:
         "seconds": round(time.time() - t0, 1),
     }
     write_json(manifest, join(cur, "_manifest.json"))
+    publish(settings, "generate", {"ViewingEventsRows": counts["viewing_events"]})
     log.info("generation finished in %.1fs", manifest["seconds"])
     return counts

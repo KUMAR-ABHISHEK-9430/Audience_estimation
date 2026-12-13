@@ -32,6 +32,7 @@ class Paths:
     curated: str
     truth: str
     results: str
+    reports: str
 
 
 @dataclass(frozen=True)
@@ -104,11 +105,35 @@ class FuseConfig:
 
 
 @dataclass(frozen=True)
+class EstimateConfig:
+    """Settings for reach estimation."""
+
+    bootstrap_reps: int
+    interval: float
+
+
+@dataclass(frozen=True)
+class ForecastConfig:
+    """Which reach series to forecast and how to backtest it."""
+
+    estimator: str
+    mechanism: str
+    imputation: str
+    fusion: str
+    assignment: str
+    season_weeks: int
+    first_origin_week: int
+    lightgbm_estimators: int
+
+
+@dataclass(frozen=True)
 class AwsConfig:
     """AWS settings. Credentials are never stored here; they come from the ``aws login`` session."""
 
     region: str
     bucket: str | None
+    publish_metrics: bool
+    metrics_namespace: str
 
 
 @dataclass(frozen=True)
@@ -123,6 +148,8 @@ class Settings:
     impute: ImputeConfig
     weight: WeightConfig
     fuse: FuseConfig
+    estimate: EstimateConfig
+    forecast: ForecastConfig
     aws: AwsConfig
 
 
@@ -162,6 +189,8 @@ def _build(raw: dict[str, Any]) -> Settings:
         fuse=FuseConfig(
             **{k: tuple(v) if isinstance(v, list) else v for k, v in raw["fuse"].items()}
         ),
+        estimate=EstimateConfig(**raw["estimate"]),
+        forecast=ForecastConfig(**raw["forecast"]),
         aws=AwsConfig(**raw["aws"]),
     )
     for name, value in vars(settings.paths).items():
