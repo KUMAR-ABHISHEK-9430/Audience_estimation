@@ -1,1 +1,4 @@
-"""Imputation of missing panel days (mean, KNN, MICE, LightGBM). Planned for week 3."""
+"""Impute missing panel days with mean, KNN, MICE and LightGBM, and score each method.
+
+Run it with ``python -m audience.impute``.
+"""
