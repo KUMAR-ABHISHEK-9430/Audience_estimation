@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from audience.estimate import panel
 from audience.estimate.run import hybrid, long_table
@@ -94,3 +95,10 @@ def test_long_table_layout():
         "northeast",
     )
     assert t.loc[t["show_id"] == 20, "week"].max() == 3
+
+
+def test_missing_input_names_the_step_to_run(tiny_settings):
+    from audience.estimate.run import run
+
+    with pytest.raises(FileNotFoundError, match="run the 'weight' step first"):
+        run(tiny_settings)

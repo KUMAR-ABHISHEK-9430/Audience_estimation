@@ -31,7 +31,7 @@ from scipy.stats import norm
 
 from audience.common import checks
 from audience.common.config import Settings
-from audience.common.io import join, read_table, write_table
+from audience.common.io import exists, join, read_table, write_table
 from audience.common.logging import get_logger
 from audience.common.metrics import publish
 from audience.estimate import panel
@@ -109,6 +109,13 @@ def run(settings: Settings) -> pd.DataFrame:
         settings.generate,
         settings.estimate,
     )
+    for name in ["panel_weights", "panel_viewing_imputed", "digital_reach"]:
+        if not exists(join(res, name)):
+            step = {"panel_weights": "weight", "panel_viewing_imputed": "impute"}.get(name, "reach")
+            raise FileNotFoundError(
+                f"results/{name} is missing: run the '{step}' step first "
+                "(order: weight, impute, features, fuse, reach, estimate)"
+            )
     members = read_table(join(cur, "panel_members")).sort_values("person_id").reset_index(drop=True)
     census = read_table(join(cur, "census_totals"))
     show_ids = sorted(int(s) for s in read_table(join(cur, "shows"))["show_id"])
