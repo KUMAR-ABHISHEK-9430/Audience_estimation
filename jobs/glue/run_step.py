@@ -61,6 +61,24 @@ def main(argv: list[str]) -> None:
 
     settings = load_settings(scale=float(args["scale"]), seed=int(args["seed"]))
     importlib.import_module(STEPS[args["step"]]).run(settings)
+    release_arrow_s3()
+
+
+def release_arrow_s3() -> None:
+    """Shut down pyarrow's S3 client before the interpreter exits.
+
+    pyarrow otherwise finalizes its AWS SDK in an exit hook. In a Glue Spark job that hook
+    can run while other threads are still alive, and the SDK aborts the process (exit code
+    134) after the step has already written its output.
+    """
+    import gc
+
+    gc.collect()  # drop S3FileSystem objects first: finalize_s3 requires that none are in use
+    try:
+        from pyarrow.fs import finalize_s3
+    except ImportError:  # pyarrow built without S3
+        return
+    finalize_s3()
 
 
 if __name__ == "__main__":
