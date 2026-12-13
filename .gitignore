@@ -28,6 +28,8 @@ infra/terraform/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
+tfplan
+*.tfplan
 !*.tfvars.example
 .terraform.lock.hcl.bak
 
