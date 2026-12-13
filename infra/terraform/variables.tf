@@ -82,6 +82,18 @@ variable "github_repository" {
   default     = "KUMAR-ABHISHEK-9430/Audience_estimation"
 }
 
+variable "github_owner_id" {
+  description = "Numeric id of the repository owner (shown as owner@id in the OIDC token subject)."
+  type        = string
+  default     = "148673658"
+}
+
+variable "github_repository_id" {
+  description = "Numeric id of the repository (shown as name@id in the OIDC token subject)."
+  type        = string
+  default     = "1494716096"
+}
+
 variable "glue_extra_python_modules" {
   description = <<-EOT
     Pinned packages Glue 5.0 lacks (it ships numpy 1.26.4, pandas 2.2.2, pyarrow 17.0.0).
