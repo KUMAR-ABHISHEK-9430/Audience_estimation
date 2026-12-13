@@ -86,18 +86,18 @@ from access keys. Terraform and PyArrow read it through a `credential_process` p
 
 ```ini
 # ~/.aws/config
-[profile audience]
+[profile <profile>]
 login_session = arn:aws:iam::<account-id>:user/<user>
 region = ap-south-1
 
-[profile audience-tools]
-credential_process = aws configure export-credentials --profile audience --format process
+[profile <profile>-tools]
+credential_process = aws configure export-credentials --profile <profile> --format process
 region = ap-south-1
 ```
 
 ```bash
-aws login --profile audience
-export AWS_PROFILE=audience-tools            # PowerShell: $env:AWS_PROFILE = "audience-tools"
+aws login --profile <profile>
+export AWS_PROFILE=<profile>-tools            # PowerShell: $env:AWS_PROFILE = "<profile>-tools"
 
 cd infra/terraform
 terraform init
