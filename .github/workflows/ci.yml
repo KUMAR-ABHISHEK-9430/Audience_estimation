@@ -84,3 +84,14 @@ jobs:
         run: |
           terraform init -backend=false -input=false
           terraform validate
+
+  docker:
+    # Build the Fargate image (no push) so a broken Dockerfile shows up before deploying.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -f docker/Dockerfile -t audience-estimation:ci .
+      - name: Smoke test
+        run: docker run --rm audience-estimation:ci audience.forecast --help

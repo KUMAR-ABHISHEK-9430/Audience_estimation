@@ -1,0 +1,37 @@
+# Build the Fargate image and push it to ECR. Started by hand (Actions -> "Build image" -> Run
+# workflow) after `terraform apply`, so no Docker is needed on a laptop. AWS access comes from
+# the GitHub OIDC role: no keys are stored in GitHub.
+name: Build image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets the job request an OIDC token for AWS
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ap-south-1
+      REPOSITORY: audience-estimation
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}
+        run: |
+          docker build -f docker/Dockerfile -t "$IMAGE:${GITHUB_SHA::7}" -t "$IMAGE:latest" .
+          docker run --rm --entrypoint python "$IMAGE:latest" -c "import audience, matplotlib, boto3, lightgbm; print('image ok')"
+          docker push --all-tags "$IMAGE"

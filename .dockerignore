@@ -1,0 +1,14 @@
+.git
+.venv
+data
+dist
+reports
+aws_learning
+phase_log
+infra
+tests
+notebooks
+**/__pycache__
+**/*.pyc
+*.md
+!README.md
