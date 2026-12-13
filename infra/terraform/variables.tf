@@ -39,3 +39,54 @@ variable "simulation_date_range" {
   type        = string
   default     = "2024-01-01,2024-12-31"
 }
+
+variable "wheel_path" {
+  description = "Path to the built package wheel (python -m build --wheel)."
+  type        = string
+  default     = "../../dist/audience_estimation-0.1.0-py3-none-any.whl"
+}
+
+variable "glue_worker_type" {
+  description = "Glue worker type. G.1X = 4 vCPU, 16 GB, 1 DPU."
+  type        = string
+  default     = "G.1X"
+}
+
+variable "glue_number_of_workers" {
+  description = "Glue workers (2 is the minimum for a Spark job)."
+  type        = number
+  default     = 2
+}
+
+variable "glue_timeout_minutes" {
+  description = "Hard stop for each Glue job run, so a stuck job cannot keep billing."
+  type        = number
+  default     = 30
+}
+
+variable "pipeline_scale" {
+  description = "Default --scale passed to the Glue jobs."
+  type        = string
+  default     = "0.01"
+}
+
+variable "pipeline_seed" {
+  description = "Default --seed passed to the Glue jobs."
+  type        = string
+  default     = "42"
+}
+
+variable "github_repository" {
+  description = "owner/repo allowed to assume the GitHub Actions role via OIDC."
+  type        = string
+  default     = "KUMAR-ABHISHEK-9430/Audience_estimation"
+}
+
+variable "glue_extra_python_modules" {
+  description = <<-EOT
+    Pinned packages Glue 5.0 lacks (it ships numpy 1.26.4, pandas 2.2.2, pyarrow 17.0.0).
+    Pinned so every run installs the same versions and pip never upgrades numpy under pandas.
+  EOT
+  type        = string
+  default     = "PyYAML==6.0.2,scikit-learn==1.5.2,lightgbm==4.5.0"
+}

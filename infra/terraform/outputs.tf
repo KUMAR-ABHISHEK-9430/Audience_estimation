@@ -18,3 +18,20 @@ output "athena_workgroup" {
 output "glue_databases" {
   value = [for d in aws_glue_catalog_database.db : d.name]
 }
+
+output "results_uri" {
+  value = "s3://${aws_s3_bucket.data.id}/results"
+}
+
+output "glue_jobs" {
+  value = [for j in aws_glue_job.step : j.name]
+}
+
+output "glue_role_arn" {
+  value = aws_iam_role.glue.arn
+}
+
+output "github_actions_role_arn" {
+  description = "Put this in the GitHub workflow (aws-actions/configure-aws-credentials role-to-assume)."
+  value       = aws_iam_role.github.arn
+}
