@@ -144,3 +144,21 @@ variable "alarm_min_labelled_devices" {
   type        = number
   default     = 100
 }
+
+variable "schedule_enabled" {
+  description = "Turn the weekly EventBridge schedule on. Off by default: every run costs Glue and Fargate time."
+  type        = bool
+  default     = false
+}
+
+variable "schedule_expression" {
+  description = "When the weekly schedule fires (EventBridge Scheduler syntax)."
+  type        = string
+  default     = "cron(0 6 ? * MON *)" # Mondays 06:00
+}
+
+variable "schedule_timezone" {
+  description = "Time zone of schedule_expression."
+  type        = string
+  default     = "Asia/Kolkata"
+}

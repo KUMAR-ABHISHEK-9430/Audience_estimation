@@ -144,3 +144,49 @@ resource "aws_iam_role_policy" "ecs_evaluate" {
   role   = aws_iam_role.ecs_evaluate.id
   policy = data.aws_iam_policy_document.ecs_evaluate.json
 }
+
+# --- task role for generate: reads the raw ATUS files, writes curated/ and truth/ ----------
+
+resource "aws_iam_role" "ecs_generate" {
+  name               = "${var.project}-ecs-generate"
+  description        = "Generate task: reads raw/atus, writes the synthetic curated/ and truth/ tables."
+  assume_role_policy = data.aws_iam_policy_document.ecs_trust.json
+}
+
+data "aws_iam_policy_document" "ecs_generate" {
+  statement {
+    sid       = "ListBucket"
+    actions   = ["s3:ListBucket", "s3:GetBucketLocation"]
+    resources = [aws_s3_bucket.data.arn]
+  }
+  statement {
+    sid       = "ReadRawAtus"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.data.arn}/raw/atus/*"]
+  }
+  statement {
+    # The generator creates the truth, so it may write it; no other step can.
+    sid     = "WriteCuratedAndTruth"
+    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = [
+      "${aws_s3_bucket.data.arn}/curated/*",
+      "${aws_s3_bucket.data.arn}/truth/*",
+    ]
+  }
+  statement {
+    sid       = "Metrics"
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "cloudwatch:namespace"
+      values   = ["AudienceEstimation"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "ecs_generate" {
+  name   = "generate-data-access"
+  role   = aws_iam_role.ecs_generate.id
+  policy = data.aws_iam_policy_document.ecs_generate.json
+}

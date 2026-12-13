@@ -52,3 +52,17 @@ output "ecs_network" {
 output "ecs_task_definitions" {
   value = { for k, t in aws_ecs_task_definition.step : k => t.family }
 }
+
+output "state_machine_arn" {
+  description = "aws stepfunctions start-execution --state-machine-arn <this>"
+  value       = aws_sfn_state_machine.pipeline.arn
+}
+
+output "raw_atus_uri" {
+  description = "Upload the two ATUS .dat files here before the generate task runs."
+  value       = "s3://${aws_s3_bucket.data.id}/raw/atus/"
+}
+
+output "schedule_state" {
+  value = aws_scheduler_schedule.weekly.state
+}

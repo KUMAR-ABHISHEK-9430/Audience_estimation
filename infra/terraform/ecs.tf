@@ -1,4 +1,4 @@
-# ECS Fargate for the Python-only steps (estimate, forecast, evaluate). No servers, no load
+# ECS Fargate for the Python-only steps (generate, estimate, forecast, evaluate). No servers, no load
 # balancer, no NAT: each step is a one-off task in the default VPC with a public IP so it can
 # pull the image from ECR and reach S3, and a security group that accepts no inbound traffic.
 
@@ -74,12 +74,19 @@ locals {
     { name = "AUDIENCE__AWS__PUBLISH_METRICS", value = "true" },
     { name = "AUDIENCE__AWS__REGION", value = var.region },
   ]
-  # Two task definitions, because they need different permissions: only evaluate may read truth/.
+  truth_env = [{ name = "AUDIENCE__PATHS__TRUTH", value = "${local.base}/truth" }]
+  # Three task definitions, because they need different permissions: generate writes curated/
+  # and truth/, estimate and forecast never touch truth/, and only evaluate may read it.
   ecs_tasks = {
+    generate = {
+      role    = aws_iam_role.ecs_generate.arn
+      env     = concat(local.common_env, local.truth_env, [{ name = "AUDIENCE__ATUS__DIR", value = "${local.base}/raw/atus" }])
+      command = ["audience.generate"]
+    }
     pipeline = { role = aws_iam_role.ecs_pipeline.arn, env = local.common_env, command = ["audience.estimate"] }
     evaluate = {
       role    = aws_iam_role.ecs_evaluate.arn
-      env     = concat(local.common_env, [{ name = "AUDIENCE__PATHS__TRUTH", value = "${local.base}/truth" }])
+      env     = concat(local.common_env, local.truth_env)
       command = ["audience.evaluate"]
     }
   }
