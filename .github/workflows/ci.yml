@@ -44,6 +44,25 @@ jobs:
       - name: Test
         run: pytest --cov=audience --cov-report=term-missing
 
+  glue-compat:
+    # Run the tests with the library versions AWS Glue 5.0 provides (plus our pinned extras),
+    # so a job never fails on AWS because of a version difference.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Glue 5.0 versions
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy==1.26.4 pandas==2.2.2 pyarrow==17.0.0 PyYAML==6.0.2 \
+            scikit-learn==1.5.2 lightgbm==4.5.0 pytest
+          pip install --no-deps -e .
+      - name: Test
+        run: pytest -q tests
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10
