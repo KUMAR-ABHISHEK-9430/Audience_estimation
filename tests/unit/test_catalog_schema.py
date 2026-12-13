@@ -14,6 +14,8 @@ import pyarrow.parquet as pq
 import pytest
 
 from audience.generate.run import run
+from audience.impute.run import run as run_impute
+from audience.weight.run import run as run_weight
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / "infra" / "terraform" / "tables.json").read_text())
@@ -43,19 +45,26 @@ def generated(tmp_path_factory, fake_atus_dir):
     env = {
         "AUDIENCE__PATHS__CURATED": str(base / "curated"),
         "AUDIENCE__PATHS__TRUTH": str(base / "truth"),
+        "AUDIENCE__PATHS__RESULTS": str(base / "results"),
+        "AUDIENCE__IMPUTE__MICE_IMPUTATIONS": "1",
+        "AUDIENCE__IMPUTE__MICE_MAX_ITER": "1",
+        "AUDIENCE__IMPUTE__LIGHTGBM_ESTIMATORS": "5",
         "AUDIENCE__ATUS__DIR": str(fake_atus_dir),
         "AUDIENCE__GENERATE__POPULATION_FULL_SIZE": "100000",
         "AUDIENCE__GENERATE__N_SHOWS": "4",
         "AUDIENCE__GENERATE__N_WEEKS": "2",
     }
-    run(load_settings(env=env, scale=0.01, seed=3))
+    settings = load_settings(env=env, scale=0.01, seed=3)
+    run(settings)
+    run_weight(settings)
+    run_impute(settings)
     return base
 
 
 def test_every_generated_table_is_in_the_catalog(generated):
     on_disk = {
         f"{db}/{p.name}"
-        for db in ("curated", "truth")
+        for db in ("curated", "truth", "results")
         for p in (generated / db).iterdir()
         if p.is_dir()
     }

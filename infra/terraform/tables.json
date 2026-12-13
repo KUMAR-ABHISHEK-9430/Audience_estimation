@@ -162,6 +162,96 @@
       "date"
     ]
   },
+  "results/imputation_scores": {
+    "columns": [
+      {
+        "name": "mechanism",
+        "type": "string"
+      },
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "mae",
+        "type": "double"
+      },
+      {
+        "name": "rmse",
+        "type": "double"
+      },
+      {
+        "name": "bias",
+        "type": "double"
+      },
+      {
+        "name": "daily_total_mae",
+        "type": "double"
+      },
+      {
+        "name": "watched_accuracy",
+        "type": "double"
+      },
+      {
+        "name": "n_hidden_days",
+        "type": "bigint"
+      },
+      {
+        "name": "n_missing_days",
+        "type": "bigint"
+      },
+      {
+        "name": "seconds",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
+  "results/panel_viewing_imputed": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "show_id",
+        "type": "bigint"
+      },
+      {
+        "name": "date",
+        "type": "string"
+      },
+      {
+        "name": "minutes",
+        "type": "double"
+      },
+      {
+        "name": "imputed",
+        "type": "boolean"
+      }
+    ],
+    "partitions": [
+      "mechanism",
+      "method"
+    ]
+  },
+  "results/panel_weights": {
+    "columns": [
+      {
+        "name": "person_id",
+        "type": "bigint"
+      },
+      {
+        "name": "base_weight",
+        "type": "double"
+      },
+      {
+        "name": "weight",
+        "type": "double"
+      }
+    ],
+    "partitions": []
+  },
   "truth/devices": {
     "columns": [
       {

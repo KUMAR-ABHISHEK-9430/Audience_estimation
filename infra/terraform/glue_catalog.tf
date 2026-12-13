@@ -21,14 +21,22 @@ locals {
     "projection.mechanism.type"   = "enum"
     "projection.mechanism.values" = "mcar,mar,mnar"
   }
+  method_projection = {
+    "projection.method.type"   = "enum"
+    "projection.method.values" = "mean,knn,mice,lightgbm"
+  }
 
-  partition_types = { date = "string", mechanism = "string" }
+  partition_types = { date = "string", mechanism = "string", method = "string" }
 }
 
 resource "aws_glue_catalog_database" "db" {
-  for_each    = toset(["curated", "truth"])
-  name        = "audience_${each.value}"
-  description = each.value == "truth" ? "Ground truth for evaluation only. Methods must not read it." : "Tables the estimation methods may read."
+  for_each = toset(["curated", "truth", "results"])
+  name     = "audience_${each.value}"
+  description = {
+    curated = "Tables the estimation methods may read."
+    truth   = "Ground truth for evaluation only. Methods must not read it."
+    results = "Outputs of the pipeline steps (weights, imputations, estimates)."
+  }[each.value]
 }
 
 resource "aws_glue_catalog_table" "t" {
@@ -44,6 +52,7 @@ resource "aws_glue_catalog_table" "t" {
       { "projection.enabled" = "true" },
       contains(each.value.partitions, "date") ? local.date_projection : {},
       contains(each.value.partitions, "mechanism") ? local.mechanism_projection : {},
+      contains(each.value.partitions, "method") ? local.method_projection : {},
       {
         "storage.location.template" = join("/", concat(
           ["s3://${aws_s3_bucket.data.id}/${each.key}"],
