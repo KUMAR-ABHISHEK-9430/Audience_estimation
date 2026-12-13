@@ -36,6 +36,7 @@ audience-reach = "audience.estimate.digital:main"
 audience-estimate = "audience.estimate.run:main"
 audience-forecast = "audience.forecast.run:main"
 audience-evaluate = "audience.evaluate.run:main"
+audience-dashboard = "audience.evaluate.dashboard:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

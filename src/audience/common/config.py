@@ -134,6 +134,7 @@ class AwsConfig:
     bucket: str | None
     publish_metrics: bool
     metrics_namespace: str
+    athena_workgroup: str
 
 
 @dataclass(frozen=True)

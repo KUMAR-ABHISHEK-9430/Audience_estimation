@@ -74,3 +74,4 @@ aws:
   bucket: null                 # set in week 2, e.g. via AUDIENCE__AWS__BUCKET
   publish_metrics: false       # true on Glue and Fargate: send data-quality metrics to CloudWatch
   metrics_namespace: AudienceEstimation
+  athena_workgroup: audience-estimation   # the workgroup Terraform creates (scan limit, result location)
