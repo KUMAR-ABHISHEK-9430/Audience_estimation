@@ -1,0 +1,33 @@
+# Default settings. Any value can be overridden with an environment variable:
+#   AUDIENCE__<SECTION>__<KEY>=value   e.g. AUDIENCE__SCALE=1.0, AUDIENCE__PATHS__CURATED=s3://bucket/curated
+# Use AUDIENCE_CONFIG=/path/to/other.yaml to load a different file.
+
+scale: 0.01          # 0.01 = 1% development sample, 1.0 = full size
+seed: 42
+
+paths:               # local paths or s3:// URIs
+  raw: data/raw
+  curated: data/curated
+  truth: data/truth
+  results: data/results
+
+atus:
+  dir: data/raw/atus
+  summary_file: atussum_0324.dat
+  cps_file: atuscps_0324.dat
+
+generate:
+  population_full_size: 2000000
+  panel_full_size: 20000
+  n_shows: 50
+  n_weeks: 26
+  start_date: "2024-01-01"     # a Monday; week 1 starts here
+  person_chunk_size: 200000    # persons simulated at once (memory bound)
+  missing:
+    mcar_rate: 0.10            # share of panel person-days dropped at random
+    mar_rate: 0.10             # average drop rate, higher for younger people
+    mnar_rate: 0.10            # average drop rate, higher on heavy-viewing days
+
+aws:
+  region: ap-south-1
+  bucket: null                 # set in week 2, e.g. via AUDIENCE__AWS__BUCKET
