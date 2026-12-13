@@ -15,7 +15,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--scale", type=float, help="0.01 = 1%% sample, 1.0 = full size")
     parser.add_argument("--seed", type=int, help="random seed for a reproducible run")
-    parser.add_argument("--config", help="YAML settings file (default: config/default.yaml)")
+    parser.add_argument(
+        "--config", help="YAML settings file (default: the packaged src/audience/conf/default.yaml)"
+    )
     return parser.parse_args(argv)
 
 

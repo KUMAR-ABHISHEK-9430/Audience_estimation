@@ -1,6 +1,8 @@
 """Load project settings from one YAML file plus environment variable overrides.
 
-Settings are never hard-coded in modules. The default file is ``config/default.yaml``;
+Settings are never hard-coded in modules. The default file is
+``src/audience/conf/default.yaml``, shipped inside the package so it also exists when the
+package is installed as a wheel on Glue or Fargate;
 set ``AUDIENCE_CONFIG`` to use another file. Any key can be overridden with an
 environment variable named ``AUDIENCE__<SECTION>__<KEY>`` (double underscores
 separate levels), for example ``AUDIENCE__SCALE=1.0`` or
@@ -19,7 +21,7 @@ import yaml
 
 ENV_PREFIX = "AUDIENCE__"
 CONFIG_ENV_VAR = "AUDIENCE_CONFIG"
-DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "config" / "default.yaml"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "conf" / "default.yaml"
 
 
 @dataclass(frozen=True)
@@ -159,7 +161,7 @@ def load_settings(
     """Load settings from YAML, then environment variables, then keyword overrides.
 
     Args:
-        path: YAML file to read. Defaults to ``$AUDIENCE_CONFIG`` or ``config/default.yaml``.
+        path: YAML file to read. Defaults to ``$AUDIENCE_CONFIG`` or the packaged ``default.yaml``.
         env: Environment mapping to read overrides from. Defaults to ``os.environ``.
         **overrides: Top-level keys to set last, e.g. ``scale=0.01`` from a CLI flag.
             ``None`` values are ignored.

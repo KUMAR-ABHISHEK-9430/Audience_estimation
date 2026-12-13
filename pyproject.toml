@@ -28,6 +28,9 @@ audience-impute = "audience.impute.run:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+audience = ["conf/*.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
 addopts = "-ra --doctest-modules"

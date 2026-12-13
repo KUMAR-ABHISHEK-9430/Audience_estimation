@@ -118,7 +118,7 @@ When you are done: `cd infra/terraform && terraform destroy`.
 
 ## Configuration
 
-All settings live in `config/default.yaml`. Override any of them with an environment variable
+All settings live in `src/audience/conf/default.yaml` (inside the package, so installed copies on AWS have it too). Override any of them with an environment variable
 named `AUDIENCE__<SECTION>__<KEY>`, for example:
 
 ```bash
