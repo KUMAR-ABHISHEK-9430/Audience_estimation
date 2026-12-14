@@ -17,6 +17,9 @@ runs on AWS, defined in Terraform.
 The full write-up, with assumptions, methods, results and limits, is
 [docs/methodology.md](docs/methodology.md).
 
+**Interactive dashboard:** [Tableau Public](https://public.tableau.com/app/profile/kumar.abhishek.ranjan/viz/Cross-platformaudienceestimation/AudienceEstimation). It shows reach by group, estimates against
+the truth, and the error before and after weighting.
+
 ## Results (1% sample, AWS run)
 
 Reach per show, week and demographic cell (48 cells), scored against the truth
@@ -158,6 +161,8 @@ you set `schedule_enabled = true`.
 When you are done: `terraform -chdir=infra/terraform destroy`.
 
 ## Dashboard
+
+The published dashboard is on [Tableau Public](https://public.tableau.com/app/profile/kumar.abhishek.ranjan/viz/Cross-platformaudienceestimation/AudienceEstimation).
 
 Tableau Public cannot connect to Athena, so the six views in `sql/dashboard.sql` are created in
 Athena and exported to CSV:
