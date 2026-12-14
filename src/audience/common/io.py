@@ -15,6 +15,9 @@ import pyarrow as pa
 import pyarrow.dataset as ds
 import pyarrow.fs as pafs
 
+# Files a partitioned write keeps open at once (pyarrow's default is 1024).
+MAX_OPEN_FILES = 16
+
 
 def join(base: str, *parts: str) -> str:
     """Join path parts with ``/`` for both local paths and S3 URIs.
@@ -69,6 +72,11 @@ def write_table(
         clear(path)
     fs, inner = _filesystem(path)
     fs.create_dir(inner, recursive=True)
+    if partition_cols:
+        # Write one partition at a time. Unsorted, every partition stays open at once, and on
+        # S3 each open file holds its own upload buffer: 546 partitions of panel_viewing
+        # needed over 4 GB. A stable sort keeps the row order inside each partition.
+        df = df.sort_values(partition_cols, kind="stable")
     table = pa.Table.from_pandas(df, preserve_index=False)
     ds.write_dataset(
         table,
@@ -79,6 +87,8 @@ def write_table(
         partitioning_flavor="hive" if partition_cols else None,
         basename_template=f"{part_name}-{{i}}.parquet",
         existing_data_behavior="overwrite_or_ignore",
+        max_open_files=MAX_OPEN_FILES,
+        use_threads=False,  # threads can reorder rows and split a partition over several files
     )
 
 
