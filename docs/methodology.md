@@ -2,7 +2,8 @@
 
 This note explains how the project estimates weekly reach per show and demographic group from
 two imperfect sources, and how well each method does. All numbers come from the 1% sample
-(`--scale 0.01`, seed 42) run in this repository on AWS (Glue, Fargate). Where a number comes from a local run, the text says so.
+(`--scale 0.01`, seed 42) run in this repository on AWS: Glue and Fargate, orchestrated by Step
+Functions. Where a number comes from a local run, the text says so.
 
 ## 1. The problem
 
@@ -210,7 +211,8 @@ What the table shows:
 ### 4.2 Weighting
 
 `results/weighting_effect` compares panel point estimates with equal weights (N/n) against raked
-weights, for all 12 mechanism x imputation combinations. On the 1% run:
+weights, for all 12 mechanism x imputation combinations. These are from the Step Functions run
+on AWS, and they are identical to the local run:
 
 - **Group mix improves a lot.** Unweighted, the panel's 65+ reach is 73% to 115% too high and
   15-24 is 17% to 60% too low, because older people are over-recruited. After raking, 65+ is

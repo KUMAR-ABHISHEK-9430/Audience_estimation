@@ -151,8 +151,8 @@ aws stepfunctions start-execution \
   --input '{}'                                # or {"skip_generate": true} to reuse curated/
 ```
 
-Glue Flex waits for spare capacity before each job, so a run takes longer than the jobs
-themselves. Athena checks are in `sql/checks.sql` and `sql/fusion.sql`. The weekly schedule stays off unless
+A run took 26.6 minutes at 1%. Glue Flex waits for spare capacity before each job, so this is
+longer than the jobs themselves. Athena checks are in `sql/checks.sql` and `sql/fusion.sql`. The weekly schedule stays off unless
 you set `schedule_enabled = true`.
 
 When you are done: `terraform -chdir=infra/terraform destroy`.
@@ -176,24 +176,31 @@ python -m audience.evaluate.dashboard        # reports/dashboard/*.csv
 
 ## Cost
 
-At the 1% scale the project runs on demand and is destroyed after each session. Nothing runs or bills while the stack
-is down. Prices are on-demand in `ap-south-1`, from the AWS price list (December 2026):
+At the 1% scale the project runs on demand and is destroyed after each session. Nothing runs or
+bills while the stack is down. Prices are on-demand in `ap-south-1`, from the AWS price list
+(December 2026). Usage is from one full Step Functions run, which took 26.6 minutes end to end.
 
-| Item | Price | Per pipeline run (1%) |
+| Item | Price | One pipeline run (1%) |
 |---|---|---|
-| Glue Flex (G.1X, 2 workers = 2 DPU, 1-minute minimum) | $0.29 per DPU-hour | see note below |
-| Fargate (1 vCPU, 4 GB) | $0.04256 per vCPU-hour + $0.004655 per GB-hour | about $0.06 per task-hour |
-| Step Functions | 4,000 transitions a month free, then $0.0000285 each | 0 (under 30 transitions) |
-| Athena | $5 per TB scanned | under $0.01 |
-| S3 | $0.025 per GB-month | about $0.025 per GB kept, mostly the raw ATUS files |
-| CloudWatch | $0.30 per custom metric-month, $0.10 per alarm-month | $3.00 a month while deployed (8 metrics, 6 alarms), inside the free tier of 10 metrics and 10 alarms |
-| ECR | $0.10 per GB-month | under $0.10 a month |
+| Glue Flex, 5 jobs | $0.29 per DPU-hour | 1,233 DPU-seconds (impute 456, reach 248, features 247, fuse 192, weight 90) = **$0.10** |
+| Fargate (1 vCPU, 4 GB), 4 tasks | $0.04256 per vCPU-hour + $0.004655 per GB-hour | about 8.4 task-minutes (generate 4.4, estimate 1.8, forecast 1.2, evaluate 1.0) = **$0.01** |
+| Step Functions | 4,000 transitions a month free, then $0.0000285 each | under 30 transitions = $0 |
+| Athena | $5 per TB scanned | a few MB = under $0.01 |
 
-Per run, the cost of the Glue jobs is DPU-hours × $0.29. The `DPUSeconds` field of
-`aws glue get-job-runs` gives the DPU-hours for each job.
+**About $0.11 per run.** Glue is 90% of it, and impute (MICE) is the largest single job. The
+Fargate minutes are measured from the state machine's step times, which include a little
+start-up overhead.
 
-There is no NAT gateway, no load balancer and nothing always on, so an idle month with the stack
-destroyed costs nothing.
+| Monthly item | Price | Per month |
+|---|---|---|
+| Weekly schedule switched on | 4.3 runs × $0.11 | about $0.50 |
+| S3 | $0.025 per GB-month | about $0.04 (about 1.4 GB, mostly the raw ATUS files) |
+| CloudWatch | $0.30 per custom metric, $0.10 per alarm | $0 inside the free tier of 10 metrics and 10 alarms; $3.00 without it (8 metrics, 6 alarms) |
+| ECR | $0.10 per GB-month | under $0.10 (one image, a few hundred MB) |
+
+Kept deployed with the weekly schedule on, the stack costs about **$0.65 a month**, or about
+$3.65 without the CloudWatch free tier. There is no NAT gateway, no load balancer and nothing
+always on. With the stack destroyed, an idle month costs nothing.
 
 ## Repository layout
 
